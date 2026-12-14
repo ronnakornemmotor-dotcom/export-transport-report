@@ -40,6 +40,7 @@ t('beforeSave_ ตัวเลข เหตุผล และ 1 วันมี
   assert.strictEqual(chk({ ordered: '', shipped: '', opening: 52 }).opening, 52);
   assert.strictEqual(chk({ reasons: ' สินค้าหมด = 8 ;ลูกค้าระบุวันรับ; ' }).reasons, 'สินค้าหมด=8; ลูกค้าระบุวันรับ');
   throwsThai(() => chk({ reasons: 'มั่ว=1' }), /ไม่อยู่ในรายการ/);
+  assert.strictEqual(chk({ reasons: 'รอประกอบ=5; รอรอบออกFZ=3' }).reasons, 'รอประกอบ=5; รอรอบออกFZ=3');
   throwsThai(() => chk({ reasons: 'สินค้าหมด=0' }), /มากกว่า 0/);
   const others = [{ id: 'D1', date: '2026-12-01', ptype: 'E-Bike' }];
   throwsThai(() => chk({}, { records: others }), /แก้ไขแถวเดิม/);
