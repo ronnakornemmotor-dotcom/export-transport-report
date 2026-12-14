@@ -18,7 +18,9 @@ repo: `ronnakornemmotor-dotcom/export-transport-report` (public) · หน้า
 Google Apps Script (apps-script/Code.gs) ผูกกับ Google Sheet: DATA · USERS · LOG
 ```
 - 1 แถวใน DATA = สินค้า 1 บรรทัดของใบสั่งขาย (SO) · หน้าเว็บรวมเป็นใบด้วย `groupOrders_`
-- login = username + PIN (HMAC-SHA256 + salt + PEPPER ใน Script Properties) → token ใน CacheService 6 ชม.
+- เข้าใช้ด้วย **PIN 6 หลักอย่างเดียว** (ไม่มีช่องชื่อผู้ใช้) · PIN ของแต่ละคนห้ามซ้ำกัน → `findUserByPin_` เทียบ hash ทีละคนเพื่อรู้ว่าเป็นใคร · ห้าม PIN เลขซ้ำ/เลขเรียง (`weakPin_`)
+- PIN เก็บเป็น HMAC-SHA256 + salt + PEPPER (Script Properties) → token ใน CacheService 6 ชม. · username ยังมีไว้ใช้ภายใน (ประวัติ, createdBy)
+- PIN ผิดนับรวมทั้งระบบ (`fail_all`) ครบ `CFG.MAX_FAIL` ครั้ง = ปิดการเข้าใช้ `LOCK_SEC` วินาที · การตั้ง PIN ที่ชนกับคนอื่นก็นับด้วย (กันไล่เดา PIN คนอื่น)
 - Apps Script deploy เป็น "ทุกคน" → **ทุก action ยกเว้น login/logout ต้องผ่าน `auth_`** (ไม่มี Worker proxy) · `PROXY_KEY` ไม่บังคับ (ตั้งเมื่อย้ายไปอยู่หลัง proxy)
 - สิทธิ์: `PERMS` ใน Code.gs (admin / staff / viewer)
 - KPI คำนวณที่หน้าเว็บด้วย `buildDashboard_` (โค้ดเดียวกับเซิร์ฟเวอร์ ส่งผ่าน `sharedClientCode_`) → กรองช่องทาง/ประเภทได้ทันที
@@ -38,16 +40,16 @@ Google Apps Script (apps-script/Code.gs) ผูกกับ Google Sheet: DATA �
 | `apps-script/Styles.html` | design tokens + CSS (สีแบรนด์ `--brand*`, สีกราฟ `--series-*`) |
 | `apps-script/Logo.html` | **สร้างโดย build.js** (โลโก้ data URI) ห้ามแก้มือ — แก้ `assets/em-logo.png` |
 | `site.config.json` | `apiUrl` = URL /exec ของ Apps Script ที่หน้าเว็บ GitHub Pages เรียก |
-| `tools/test_logic.js` | เทสต์ 22 ข้อ (กติกา, KPI, สิทธิ์, CRUD, bulk, doPost) |
+| `tools/test_logic.js` | เทสต์ 23 ข้อ (กติกา, KPI, สิทธิ์, CRUD, bulk, doPost) |
 | `tools/build.js` | `dist/pages` (GitHub Pages) · `--local` = `dist/local` (serve.js) |
-| `tools/serve.js` | `:8080` ทดสอบทั้งระบบในเครื่อง (admin / 123456) ข้อมูลจาก `tools/sample-data.js` |
+| `tools/serve.js` | `:8080` ทดสอบทั้งระบบในเครื่อง (PIN 123456 = admin) ข้อมูลจาก `tools/sample-data.js` |
 | `.github/workflows/` | `test` ทุก push · `pages` deploy หน้าเว็บ · `deploy-clasp` (เปิดเมื่อ `GAS_AUTO_DEPLOY=true`) |
 
 ## คำสั่ง (รันก่อน commit)
 ```
 node tools/test_logic.js
 node tools/build.js
-node tools/serve.js        # เปิด http://localhost:8080  (admin / 123456)
+node tools/serve.js        # เปิด http://localhost:8080  (PIN 123456)
 ```
 
 ## แนวเขียนโค้ด

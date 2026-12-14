@@ -47,12 +47,15 @@
 <section id="vLogin" class="card login" hidden>
   <img src="<?!= include_('Logo') ?>" alt="EM">
   <h1>รายงานส่งออกขนส่ง</h1>
-  <div class="muted">เข้าสู่ระบบด้วยชื่อผู้ใช้และ PIN ของคุณ</div>
-  <form id="fLogin">
-    <label class="f"><span>ชื่อผู้ใช้</span><input name="username" autocomplete="username" autocapitalize="none" autofocus required></label>
-    <label class="f"><span>PIN</span><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
-    <div class="err" id="loginErr"></div>
-    <button class="btn primary">เข้าสู่ระบบ</button>
+  <div class="muted">ใส่ PIN 6 หลักของคุณ</div>
+  <form id="fLogin" autocomplete="off">
+    <label class="pinbox" id="pinBox">
+      <input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" aria-label="PIN 6 หลัก" aria-describedby="loginErr" autofocus required>
+      <span class="cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    </label>
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="btn primary">เข้าใช้งาน</button>
+    <div class="muted hint">ลืม PIN ติดต่อผู้ดูแลระบบให้ตั้งใหม่</div>
   </form>
 </section>
 
@@ -228,10 +231,10 @@
 <dialog id="dUser"><form id="fUser" method="dialog">
   <div class="hd"><div class="t"><h3 id="userTitle">ผู้ใช้</h3></div></div>
   <div class="bd" style="display:grid;gap:12px">
-    <label class="f"><span>Username (a-z 0-9 . _ -)</span><input name="username" required autocapitalize="none"></label>
+    <label class="f"><span>รหัสผู้ใช้ (แสดงในประวัติการแก้ไข · a-z 0-9 . _ -)</span><input name="username" required autocapitalize="none"></label>
     <label class="f"><span>ชื่อ-สกุล</span><input name="name" required></label>
     <label class="f"><span>สิทธิ์</span><select name="role" id="roleSel"></select></label>
-    <label class="f"><span>PIN ชั่วคราว (4–6 หลัก) — เว้นว่างถ้าไม่เปลี่ยน · ผู้ใช้ต้องเปลี่ยนตอน login</span><input name="pin" inputmode="numeric" autocomplete="off"></label>
+    <label class="f"><span>PIN ชั่วคราว 6 หลัก (เว้นว่างถ้าไม่เปลี่ยน) · ผู้ใช้ต้องตั้ง PIN ของตัวเองเมื่อเข้าใช้ครั้งแรก</span><input name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off"></label>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="active" checked style="width:18px;height:18px;accent-color:var(--brand)"> ใช้งานอยู่</label>
     <div class="err" id="userErr"></div>
   </div>
@@ -246,9 +249,9 @@
 <dialog id="dPin"><form id="fPin" method="dialog">
   <div class="hd"><div class="t"><h3>เปลี่ยน PIN</h3><div class="muted" id="pinNote"></div></div></div>
   <div class="bd" style="display:grid;gap:12px">
-    <label class="f"><span>PIN เดิม</span><input name="old" type="password" inputmode="numeric" required></label>
-    <label class="f"><span>PIN ใหม่ (ตัวเลข 4–6 หลัก)</span><input name="pin" type="password" inputmode="numeric" required></label>
-    <label class="f"><span>ยืนยัน PIN ใหม่</span><input name="again" type="password" inputmode="numeric" required></label>
+    <label class="f"><span>PIN เดิม</span><input name="old" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></label>
+    <label class="f"><span>PIN ใหม่ (ตัวเลข 6 หลัก ห้ามเลขซ้ำหรือเลขเรียง เช่น 111111, 123456)</span><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required></label>
+    <label class="f"><span>ยืนยัน PIN ใหม่</span><input name="again" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" required></label>
     <div class="err" id="pinErr"></div>
   </div>
   <div class="ft"><button type="button" class="btn" data-close id="pinClose">ปิด</button><button class="btn primary">บันทึก</button></div>
@@ -330,15 +333,38 @@ window.API_URL = window.API_URL || '';
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
   // ---------- login
-  function showLogin() { $('vApp').hidden = true; $('vLogin').hidden = false; }
+  // หน้าเข้าใช้: PIN 6 หลัก · ช่องจริงโปร่งใสวางทับ 6 ช่องที่แสดงจุด · ครบ 6 หลักส่งทันที
+  function showLogin() {
+    $('vApp').hidden = true; $('vLogin').hidden = false;
+    pinCells(); setTimeout(() => $('fLogin').pin.focus(), 50);
+  }
+  function pinCells() {
+    const n = $('fLogin').pin.value.length;
+    $('pinBox').querySelectorAll('.cells i').forEach((c, i) => { c.className = i < n ? 'on' : (i === n ? 'cur' : ''); });
+  }
+  let LOGGING_IN = false;
+  $('fLogin').pin.addEventListener('input', (ev) => {
+    const v = ev.target.value.replace(/\D/g, '').slice(0, 6);
+    if (v !== ev.target.value) ev.target.value = v;
+    $('loginErr').textContent = ''; $('pinBox').classList.remove('bad');
+    pinCells();
+    if (v.length === 6) $('fLogin').requestSubmit();
+  });
   $('fLogin').addEventListener('submit', (ev) => {
     ev.preventDefault();
     const f = ev.target, btn = f.querySelector('button');
-    busy(btn, true); $('loginErr').textContent = '';
-    api('login', f.username.value, f.pin.value)
-      .then((r) => { TOKEN = r.token; store.set('token', TOKEN); f.pin.value = ''; if (r.me.mustChangePin) { enterApp(); openPin(true); } else load(); })
-      .catch((e) => { $('loginErr').textContent = e.message; })
-      .finally(() => busy(btn, false));
+    if (LOGGING_IN) return;
+    if (!/^\d{6}$/.test(f.pin.value)) { $('loginErr').textContent = 'ใส่ PIN ให้ครบ 6 หลัก'; f.pin.focus(); return; }
+    LOGGING_IN = true; busy(btn, true); $('loginErr').textContent = '';
+    api('login', f.pin.value)
+      .then((r) => { TOKEN = r.token; store.set('token', TOKEN); f.pin.value = ''; pinCells(); if (r.me.mustChangePin) { enterApp(); openPin(true); } else load(); })
+      .catch((e) => {
+        $('loginErr').textContent = e.message;
+        f.pin.value = ''; pinCells();
+        const b = $('pinBox'); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad');
+        f.pin.focus();
+      })
+      .finally(() => { LOGGING_IN = false; busy(btn, false); });
   });
   function signOut(expired) {
     if (TOKEN && !expired) api('logout', TOKEN).catch(() => {});

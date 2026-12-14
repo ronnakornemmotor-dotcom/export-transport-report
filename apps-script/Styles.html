@@ -261,6 +261,19 @@ dialog .ft .grow{flex:1}
 .login h1{font-size:var(--fs-xl);margin:0 0 4px;font-weight:600}
 .login form{display:grid;gap:14px;margin-top:20px}
 .login .btn{width:100%;min-height:var(--tap)}
+.login .hint{font-size:var(--fs-sm);text-align:center}
+/* ช่อง PIN 6 หลัก: input จริงโปร่งใสทับช่องแสดงผล (พิมพ์/วาง/autofill ได้ตามปกติ) */
+.pinbox{position:relative;display:block}
+.pinbox input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:none;cursor:text;caret-color:transparent}
+.pinbox .cells{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.pinbox .cells i{height:56px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);display:grid;place-items:center;transition:border-color .15s}
+.pinbox .cells i.on::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--text)}
+.pinbox:focus-within .cells i.cur{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.pinbox.bad .cells i{border-color:var(--bad)}
+.pinbox.bad .cells{animation:pinShake .3s}
+@keyframes pinShake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){.pinbox.bad .cells{animation:none}}
+@media (max-width:420px){.login{margin:6vh 12px;padding:28px 20px}.pinbox .cells{gap:6px}.pinbox .cells i{height:52px}}
 
 .empty{text-align:center;padding:48px 16px;color:var(--text-2)}
 .empty svg.i{width:32px;height:32px;margin-bottom:8px}

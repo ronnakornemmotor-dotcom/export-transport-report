@@ -157,28 +157,51 @@ t('summarize_ นับตามสถานะ', () => {
 // ---------------------------------------------------------------- login / สิทธิ์ / CRUD (ผ่านชีตจำลอง)
 t('setup สร้าง admin ที่ต้องเปลี่ยน PIN และใช้งานอื่นไม่ได้จนกว่าจะเปลี่ยน', () => {
   const g = fresh();
-  const r = g.run(`login('ADMIN', '123456')`);
+  const r = g.run(`login('123456')`);
   assert.ok(r.token && r.me.mustChangePin);
   throwsThai(() => g.run(`getData(${JSON.stringify(r.token)})`), /เปลี่ยน PIN/);
-  throwsThai(() => g.run(`changePin(${JSON.stringify(r.token)}, '123456', '12')`), /4–6 หลัก/);
+  throwsThai(() => g.run(`changePin(${JSON.stringify(r.token)}, '123456', '12')`), /6 หลัก/);
+  throwsThai(() => g.run(`changePin(${JSON.stringify(r.token)}, '123456', '111111')`), /เดาง่าย/);
+  throwsThai(() => g.run(`changePin(${JSON.stringify(r.token)}, '123456', '987654')`), /เดาง่าย/);
   const c = g.run(`changePin(${JSON.stringify(r.token)}, '123456', '246810')`);
   assert.strictEqual(c.me.mustChangePin, false);
   assert.ok(g.run(`getData(${JSON.stringify(r.token)})`).can.deleteUser);
 });
 
-t('PIN ไม่ถูกเก็บเป็นข้อความ และ login ผิด 5 ครั้งถูกล็อก', () => {
+t('PIN ไม่ถูกเก็บเป็นข้อความ และใส่ PIN ผิดครบ MAX_FAIL ครั้ง (รวมทั้งระบบ) ถูกล็อก', () => {
   const g = fresh();
   const users = g.ss.getSheetByName('USERS')._data();
   assert.ok(!users.some((row) => row.includes('123456')));
-  for (let i = 0; i < 5; i++) throwsThai(() => g.run(`login('admin', '000000')`), /ไม่ถูกต้อง/);
-  throwsThai(() => g.run(`login('admin', '123456')`), /ผิดหลายครั้ง/);
+  throwsThai(() => g.run(`login('12345')`), /ไม่ถูกต้อง/);
+  const max = g.run('CFG.MAX_FAIL');
+  for (let i = 1; i < max; i++) throwsThai(() => g.run(`login('000000')`), /ไม่ถูกต้อง/);
+  throwsThai(() => g.run(`login('123456')`), /ผิดหลายครั้ง/);
 });
 
 const adminToken = (g) => {
-  const tk = JSON.stringify(g.run(`login('admin', '123456')`).token);
+  const tk = JSON.stringify(g.run(`login('123456')`).token);
   g.run(`changePin(${tk}, '123456', '246810')`);
   return tk;
 };
+
+t('เข้าระบบด้วย PIN อย่างเดียว: PIN ระบุตัวผู้ใช้ · ห้าม PIN ซ้ำกัน · ผู้ใช้ปิดใช้งานเข้าไม่ได้', () => {
+  const g = fresh();
+  const tk = adminToken(g);
+  throwsThai(() => g.run(`saveUser(${tk}, { username: 'staff1', name: 'พนักงาน', role: 'staff', pin: '246810' })`), /ใช้ไม่ได้/);
+  throwsThai(() => g.run(`saveUser(${tk}, { username: 'staff1', name: 'พนักงาน', role: 'staff', pin: '1234' })`), /6 หลัก/);
+  g.run(`saveUser(${tk}, { username: 'staff1', name: 'พนักงาน', role: 'staff', pin: '135790' })`);
+  const r = g.run(`login('135790')`);
+  assert.strictEqual(r.me.username, 'staff1');
+  assert.strictEqual(r.me.mustChangePin, true);
+  const s = JSON.stringify(r.token);
+  throwsThai(() => g.run(`changePin(${s}, '135790', '246810')`), /ใช้ไม่ได้/);
+  g.run(`changePin(${s}, '135790', '864209')`);
+  assert.strictEqual(g.run(`login('864209')`).me.username, 'staff1');
+  assert.strictEqual(g.run(`login('246810')`).me.username, 'admin');
+  g.run(`saveUser(${tk}, { username: 'staff1', name: 'พนักงาน', role: 'staff', active: false })`);
+  throwsThai(() => g.run(`login('864209')`), /ไม่ถูกต้อง/);
+});
+
 
 t('เพิ่ม/แก้/ลบรายการ + LOG + สิทธิ์ viewer/staff', () => {
   const g = fresh();
@@ -192,16 +215,16 @@ t('เพิ่ม/แก้/ลบรายการ + LOG + สิทธิ์
   assert.strictEqual(d.records[0].createdBy, 'admin');
   assert.strictEqual(d.summary.done, 1);
 
-  g.run(`saveUser(${tk}, { username: 'viewer1', name: 'ผู้ดู', role: 'viewer', pin: '1111' })`);
-  g.run(`saveUser(${tk}, { username: 'staff1', name: 'พนักงาน', role: 'staff', pin: '2222' })`);
-  const v = JSON.stringify(g.run(`login('viewer1', '1111')`).token);
-  g.run(`changePin(${v}, '1111', '9999')`);
+  g.run(`saveUser(${tk}, { username: 'viewer1', name: 'ผู้ดู', role: 'viewer', pin: '135790' })`);
+  g.run(`saveUser(${tk}, { username: 'staff1', name: 'พนักงาน', role: 'staff', pin: '246813' })`);
+  const v = JSON.stringify(g.run(`login('135790')`).token);
+  g.run(`changePin(${v}, '135790', '975310')`);
   assert.strictEqual(g.run(`getData(${v}, ${OPT})`).records.length, 1);
   throwsThai(() => g.run(`saveRecord(${v}, ${rec()})`), /ไม่มีสิทธิ์/);
   throwsThai(() => g.run(`bulkUpdate(${v}, ['${id}'], { note: 'x' })`), /ไม่มีสิทธิ์/);
   assert.ok(g.run(`getHistory(${v}, ['${id}'])`).length >= 2, 'viewer ดูประวัติได้');
-  const s = JSON.stringify(g.run(`login('staff1', '2222')`).token);
-  g.run(`changePin(${s}, '2222', '8888')`);
+  const s = JSON.stringify(g.run(`login('246813')`).token);
+  g.run(`changePin(${s}, '246813', '864209')`);
   throwsThai(() => g.run(`deleteRecord(${s}, '${id}')`), /ไม่มีสิทธิ์/);
 
   d = g.run(`deleteRecord(${tk}, '${id}', ${OPT})`);
@@ -260,9 +283,9 @@ t('วันที่ไม่ถูกชีตแปลงเป็น Date ·
   assert.ok(row.includes('2026-12-01'), 'ชีตเก็บวันที่เป็นข้อความ');
 
   g.run('APP.OWN_ONLY = true');
-  g.run(`saveUser(${tk}, { username: 'staff1', name: 'พนักงาน', role: 'staff', pin: '2222' })`);
-  const s1 = JSON.stringify(g.run(`login('staff1', '2222')`).token);
-  g.run(`changePin(${s1}, '2222', '8888')`);
+  g.run(`saveUser(${tk}, { username: 'staff1', name: 'พนักงาน', role: 'staff', pin: '246813' })`);
+  const s1 = JSON.stringify(g.run(`login('246813')`).token);
+  g.run(`changePin(${s1}, '246813', '864209')`);
   throwsThai(() => g.run(`saveRecord(${s1}, ${rec({ id: id, note: 'x' })})`), /เฉพาะรายการของตัวเอง/);
   throwsThai(() => g.run(`bulkUpdate(${s1}, ['${id}'], { note: 'x' })`), /เฉพาะรายการของตัวเอง/);
 });
@@ -283,12 +306,12 @@ t('handlePost_ เรียกได้เฉพาะ action ที่อนุ
   assert.match(post({ action: 'getData', args: ['token-ปลอม'] }).error, /SESSION/);
   assert.match(post({ action: 'bulkUpdate', args: [null, ['x'], { note: 'x' }] }).error, /SESSION/);
   assert.match(post({ action: 'listUsers', args: [] }).error, /SESSION/);
-  const r = post({ action: 'login', args: ['admin', '123456'] });
+  const r = post({ action: 'login', args: ['123456'] });
   assert.ok(r.ok && r.data.token);
   assert.strictEqual(g.run('handlePost_("ไม่ใช่ json")').error, 'คำขอไม่ถูกต้อง');
   g.props.set('PROXY_KEY', 'secret-key');
-  assert.strictEqual(post({ key: 'ผิด', action: 'login', args: ['admin', '123456'] }).error, 'ไม่อนุญาต');
-  assert.ok(post({ key: 'secret-key', action: 'login', args: ['admin', '123456'] }).ok);
+  assert.strictEqual(post({ key: 'ผิด', action: 'login', args: ['123456'] }).error, 'ไม่อนุญาต');
+  assert.ok(post({ key: 'secret-key', action: 'login', args: ['123456'] }).ok);
 });
 
 console.log(process.exitCode ? '\nมีเทสต์ไม่ผ่าน' : '\nผ่านทั้งหมด ' + n + ' ข้อ');

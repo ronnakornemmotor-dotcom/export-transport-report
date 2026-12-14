@@ -71,7 +71,8 @@ const PERMS = {
 const CFG = {
   DATA: 'DATA', USERS: 'USERS', LOG: 'LOG',
   CACHE_KEY: 'data_v1', CACHE_TTL: 300, SESSION_TTL: 6 * 3600,
-  MAX_FAIL: 5, LOCK_SEC: 600, FIRST_PIN: '123456',
+  // เข้าระบบด้วย PIN อย่างเดียว → นับ PIN ผิดรวมทั้งระบบ (ไม่รู้ว่าใครพิมพ์) ผิดครบ MAX_FAIL ครั้งใน LOCK_SEC วินาที = ปิดการเข้าระบบชั่วคราว
+  MAX_FAIL: 8, LOCK_SEC: 900, FIRST_PIN: '123456',
   USER_HEADERS: ['Username', 'ชื่อ', 'Role', 'Salt', 'Hash', 'ต้องเปลี่ยน PIN', 'ใช้งาน', 'สร้างเมื่อ'],
   LOG_HEADERS: ['เวลา', 'ผู้ใช้', 'การกระทำ', 'ID', 'รายละเอียด'],
 };
@@ -190,8 +191,15 @@ function sortRecords_(records, sort) {
   });
 }
 
+// PIN = ตัวเลข 6 หลัก · ใช้ระบุตัวผู้ใช้ด้วย จึงห้ามใช้ชุดที่เดาง่าย (เลขซ้ำทั้งหมด / เรียงขึ้น-ลง)
 function validPin_(pin) {
-  return /^[0-9]{4,6}$/.test(String(pin || ''));
+  return /^[0-9]{6}$/.test(String(pin || ''));
+}
+function weakPin_(pin) {
+  const p = String(pin || '');
+  if (/^(\d)\1+$/.test(p)) return true;
+  const up = '01234567890', down = '09876543210';
+  return up.indexOf(p) >= 0 || down.indexOf(p) >= 0;
 }
 
 function validUsername_(u) {
@@ -431,6 +439,16 @@ function readUsers_() {
     active: !(r[6] === false || String(r[6]).toUpperCase() === 'FALSE'),
   })).filter((u) => u.username);
 }
+// หาผู้ใช้จาก PIN (เทียบ hash ทีละคน · ผู้ใช้ไม่กี่คนจึงเร็วพอ) · exceptUsername = ไม่นับคนนี้
+function findUserByPin_(pin, exceptUsername) {
+  return readUsers_().filter((u) => u.username !== exceptUsername && hashPin_(u.salt, pin) === u.hash)[0] || null;
+}
+// ตรวจ PIN ใหม่: 6 หลัก · ไม่เดาง่าย · ไม่ซ้ำกับคนอื่น (ข้อความไม่บอกว่าซ้ำกับใคร)
+function checkNewPin_(pin, username) {
+  if (!validPin_(pin)) throw new Error('PIN ต้องเป็นตัวเลข 6 หลัก');
+  if (weakPin_(pin)) throw new Error('PIN นี้เดาง่ายเกินไป (เลขซ้ำหรือเลขเรียง) กรุณาเลือกชุดอื่น');
+  if (findUserByPin_(pin, username)) throw new Error('PIN นี้ใช้ไม่ได้ กรุณาเลือกชุดอื่น');
+}
 function findUser_(username) {
   username = String(username || '').trim().toLowerCase();
   return readUsers_().filter((u) => u.username === username)[0] || null;
@@ -469,16 +487,16 @@ function setup() {
 }
 
 // ================================================================ 5) ฟังก์ชันที่หน้าเว็บเรียก (google.script.run หรือผ่าน doPost)
-function login(username, pin) {
-  username = String(username || '').trim().toLowerCase();
-  const c = CacheService.getScriptCache(), lk = 'fail_' + username;
-  if (Number(c.get(lk)) >= CFG.MAX_FAIL) throw new Error('ใส่ PIN ผิดหลายครั้ง กรุณารอ ' + CFG.LOCK_SEC / 60 + ' นาทีแล้วลองใหม่');
-  const u = findUser_(username);
-  if (!u || !u.active || hashPin_(u.salt, pin) !== u.hash) {
+// เข้าระบบด้วย PIN 6 หลักอย่างเดียว (PIN ของแต่ละคนไม่ซ้ำกัน จึงรู้ว่าเป็นใคร)
+function login(pin) {
+  pin = String(pin == null ? '' : pin).trim();
+  const c = CacheService.getScriptCache(), lk = 'fail_all';
+  if (Number(c.get(lk)) >= CFG.MAX_FAIL) throw new Error('ใส่ PIN ผิดหลายครั้ง ระบบปิดการเข้าใช้ชั่วคราว กรุณารอ ' + CFG.LOCK_SEC / 60 + ' นาทีแล้วลองใหม่');
+  const u = validPin_(pin) ? findUserByPin_(pin) : null;
+  if (!u || !u.active) {
     c.put(lk, String((Number(c.get(lk)) || 0) + 1), CFG.LOCK_SEC);
-    throw new Error('ชื่อผู้ใช้หรือ PIN ไม่ถูกต้อง');
+    throw new Error('PIN ไม่ถูกต้อง');
   }
-  c.remove(lk);
   const token = Utilities.getUuid() + Utilities.getUuid();
   c.put('s_' + token, u.username, CFG.SESSION_TTL);
   return { token: token, me: me_(u) };
@@ -492,10 +510,17 @@ function logout(token) {
 function changePin(token, oldPin, newPin) {
   const u = auth_(token);
   if (hashPin_(u.salt, oldPin) !== u.hash) throw new Error('PIN เดิมไม่ถูกต้อง');
-  if (!validPin_(newPin)) throw new Error('PIN ใหม่ต้องเป็นตัวเลข 4–6 หลัก');
-  if (String(newPin) === String(oldPin)) throw new Error('PIN ใหม่ต้องไม่ซ้ำ PIN เดิม');
-  u.mustChange = false;
-  withLock_(() => writeUser_(u, newPin));
+  newPin = String(newPin == null ? '' : newPin).trim();
+  if (newPin === String(oldPin)) throw new Error('PIN ใหม่ต้องไม่ซ้ำ PIN เดิม');
+  // PIN ซ้ำกับคนอื่น → นับเป็นครั้งผิดด้วย กันการใช้หน้านี้ไล่เดา PIN ของคนอื่น
+  const c = CacheService.getScriptCache();
+  if (Number(c.get('fail_all')) >= CFG.MAX_FAIL) throw new Error('ลองหลายครั้งเกินไป กรุณารอ ' + CFG.LOCK_SEC / 60 + ' นาทีแล้วลองใหม่');
+  withLock_(() => {
+    try { checkNewPin_(newPin, u.username); }
+    catch (e) { if (/ใช้ไม่ได้/.test(e.message)) c.put('fail_all', String((Number(c.get('fail_all')) || 0) + 1), CFG.LOCK_SEC); throw e; }
+    u.mustChange = false;
+    writeUser_(u, newPin);
+  });
   log_(u.username, 'เปลี่ยน PIN', '', null);
   return { me: me_(u) };
 }
@@ -652,11 +677,11 @@ function saveUser(token, input) {
   if (!ROLES[input.role]) throw new Error('Role ไม่ถูกต้อง');
   const name = String(input.name || '').trim();
   if (!name) throw new Error('กรุณาใส่ชื่อ');
-  const pin = String(input.pin || '');
-  if (pin && !validPin_(pin)) throw new Error('PIN ต้องเป็นตัวเลข 4–6 หลัก');
+  const pin = String(input.pin || '').trim();
   return withLock_(() => {
     const old = findUser_(username);
     if (!old && !pin) throw new Error('ผู้ใช้ใหม่ต้องตั้ง PIN ชั่วคราว');
+    if (pin) checkNewPin_(pin, username);
     const users = readUsers_();
     const admins = users.filter((x) => x.role === 'admin' && x.active && x.username !== username).length;
     if (old && old.role === 'admin' && (input.role !== 'admin' || input.active === false) && admins === 0) throw new Error('ต้องมีผู้ดูแลระบบที่ใช้งานอยู่อย่างน้อย 1 คน');

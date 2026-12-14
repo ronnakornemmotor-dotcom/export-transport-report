@@ -1,7 +1,7 @@
 // ทดสอบทั้งระบบในเครื่อง:  node tools/serve.js   (build dist/local ให้เอง)
 //   http://localhost:8080/   → หน้าเว็บแบบเดียวกับบน GitHub Pages
 //   POST /api                → จำลอง Apps Script: รัน Code.gs จริงบนชีตจำลองในหน่วยความจำ
-// login ทดสอบ: admin / PIN 123456 (ระบบจะให้เปลี่ยน PIN) · ข้อมูลหายเมื่อปิดโปรแกรม
+// เข้าใช้ทดสอบ: PIN 123456 (admin) (ระบบจะให้เปลี่ยน PIN) · ข้อมูลหายเมื่อปิดโปรแกรม
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -17,7 +17,7 @@ g.run('setup()');
 const samples = require('./sample-data')(g.run('APP'));
 const skipped = g.run(`(function (samples) {
   const a = findUser_('admin'); a.mustChange = false; writeUser_(a);
-  const tk = login('admin', '123456').token;
+  const tk = login('123456').token;
   const bad = [];
   samples.forEach((rec, i) => { try { saveMany_(findUser_('admin'), [rec]); } catch (e) { bad.push('#' + (i + 1) + ' ' + e.message); } });
   logout(tk);
@@ -48,4 +48,4 @@ http.createServer((req, res) => {
   if (!file.startsWith(pages) || !fs.existsSync(file)) { res.writeHead(404); return res.end('not found'); }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   fs.createReadStream(file).pipe(res);
-}).listen(PORT, () => console.log('เปิด http://localhost:' + PORT + '/  (admin / 123456)'));
+}).listen(PORT, () => console.log('เปิด http://localhost:' + PORT + '/  (PIN 123456 = admin)'));
