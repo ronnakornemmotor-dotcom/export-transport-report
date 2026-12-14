@@ -59,14 +59,15 @@
   </form>
 </section>
 
+
 <!-- แอปหลัก -->
 <div id="vApp" hidden>
   <header class="bar"><div class="wrap">
     <div class="brand"><img src="<?!= include_('Logo') ?>" alt="EM"><span class="t" id="appTitle"></span></div>
     <nav class="tabs" id="tabs">
       <button data-go="dash"><svg class="i"><use href="#i-dash"/></svg>ภาพรวม</button>
-      <button data-go="orders"><svg class="i"><use href="#i-list"/></svg>ใบสั่งขาย</button>
-      <button data-go="timeline"><svg class="i"><use href="#i-history"/></svg>ไทม์ไลน์</button>
+      <button data-go="report"><svg class="i"><use href="#i-table"/></svg>รายงานรายวัน</button>
+      <button data-go="history"><svg class="i"><use href="#i-history"/></svg>ประวัติ</button>
       <button data-go="users" class="adm"><svg class="i"><use href="#i-users"/></svg>ผู้ใช้</button>
     </nav>
     <button class="userbtn" id="btnMenu" aria-label="เมนูผู้ใช้"><span class="avatar" id="avatar"></span><span class="nm"><b id="whoName"></b><br><span class="muted" id="whoRole"></span></span></button>
@@ -86,8 +87,8 @@
           <option value="d30">30 วันล่าสุด</option><option value="custom">กำหนดเอง</option>
         </select></label>
       <span class="ctl" id="customRange" hidden><input type="date" id="fFrom" aria-label="ตั้งแต่"><span class="muted">ถึง</span><input type="date" id="fTo" aria-label="ถึง"></span>
-      <label class="ctl"><svg class="i sm"><use href="#i-filter"/></svg><select id="fChannel" aria-label="ช่องทาง"><option value="">ทุกช่องทาง</option></select></label>
-      <label class="ctl"><svg class="i sm"><use href="#i-box"/></svg><select id="fType" aria-label="ประเภทสินค้า"><option value="">ทุกประเภท</option></select></label>
+      <label class="ctl"><svg class="i sm"><use href="#i-box"/></svg><select id="fType" aria-label="ประเภท"><option value="">E-Bike + E-Motor</option></select></label>
+      <button class="btn primary" id="btnEnter"><svg class="i"><use href="#i-plus"/></svg>บันทึกยอดวันนี้</button>
       <div class="range-note" id="rangeNote"></div>
     </div>
   </div>
@@ -97,64 +98,43 @@
     <div class="kpis" id="kpis"></div>
     <div class="dash">
       <section class="card panel">
-        <h2><svg class="i"><use href="#i-truck"/></svg>แจ้งเบิก และ ส่งออก รายวัน</h2>
-        <div class="sub" id="dailyHint">จำนวนคัน · เส้น = ยอดค้างส่งสิ้นวัน · คลิกแท่งเพื่อดูไทม์ไลน์ของวันนั้น</div>
-        <div class="legend"><span><i style="background:var(--series-1)"></i>แจ้งเบิก</span><span><i style="background:var(--series-2)"></i>ส่งออก</span><span><i class="ln" style="background:var(--series-ref)"></i>ค้างส่งสิ้นวัน</span></div>
-        <div class="chart-box"><canvas id="chDaily" aria-label="กราฟแจ้งเบิกและส่งออกรายวัน" role="img"></canvas></div>
+        <h2><svg class="i"><use href="#i-truck"/></svg>แจ้งเบิก และ ส่งทัน D+1 รายวัน</h2>
+        <div class="sub" id="dailyHint">จำนวนคัน · เส้น = รวมยอดยกมา · คลิกแท่งเพื่อแก้ยอดของวันนั้น</div>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>Order แจ้งเบิก</span><span><i style="background:var(--series-2)"></i>ส่งทัน D+1</span><span><i class="ln" style="background:var(--series-ref)"></i>รวมยอดยกมา</span></div>
+        <div class="chart-box"><canvas id="chDaily" aria-label="กราฟแจ้งเบิกและส่งทันรายวัน" role="img"></canvas></div>
       </section>
       <section class="card panel">
-        <h2><svg class="i"><use href="#i-target"/></svg>ส่งทันกำหนด แยกประเภท</h2>
-        <div class="sub">กำหนดส่ง = วันลูกค้านัดรับ ถ้าไม่มี = วันแจ้งเบิก + 1 วัน</div>
+        <h2><svg class="i"><use href="#i-target"/></svg>% สำเร็จ แยกประเภท</h2>
+        <div class="sub">ส่งทัน D+1 ÷ (ยอดยกมาต้นช่วง + แจ้งเบิกในช่วง)</div>
         <div class="seg" id="segType"></div>
-        <h2 style="margin-top:20px"><svg class="i"><use href="#i-filter"/></svg>แยกช่องทาง</h2>
-        <div class="seg" id="segChannel" style="margin-top:12px"></div>
       </section>
       <section class="card panel">
-        <h2><svg class="i"><use href="#i-alert"/></svg>เหตุผลที่ส่งล่าช้า / ไม่สำเร็จ</h2>
-        <div class="sub">จำนวนคันที่ส่งเกินกำหนด หรือสถานะไม่สำเร็จ</div>
-        <div class="chart-box sm"><canvas id="chReason" aria-label="กราฟเหตุผลที่ส่งล่าช้า" role="img"></canvas></div>
+        <h2><svg class="i"><use href="#i-alert"/></svg>เหตุผลที่ไม่สำเร็จ</h2>
+        <div class="sub">รวมจำนวนคันที่ระบุในช่วง · ตัวเลขหลังชื่อ = จำนวนวันที่พบ</div>
+        <div class="chart-box sm"><canvas id="chReason" aria-label="กราฟเหตุผลที่ไม่สำเร็จ" role="img"></canvas></div>
       </section>
       <section class="card panel">
-        <h2><svg class="i"><use href="#i-box"/></svg>รุ่นที่ค้างส่งมากที่สุด</h2>
-        <div class="sub">ยังไม่มีวันที่ส่งออก ณ สิ้นช่วงที่เลือก</div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>รุ่น / สินค้า</th><th class="r">ค้าง (คัน)</th></tr></thead><tbody id="topPending"></tbody></table></div>
-      </section>
-      <section class="card panel span2">
-        <details class="more" id="dailyMore"><summary><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-table"/></svg>ตารางรายวัน (แบบรายงานเดิม)</summary>
-          <p class="muted daily-note">รวมยอดยกมา = ค้างจากวันก่อน + แจ้งเบิกวันนี้ · % สำเร็จ = ส่งออกวันนั้น ÷ รวมยอดยกมา (สูตรเดียวกับไฟล์ Excel เดิม นับคันที่ส่งช้าด้วย) · เหตุผล = คันที่เลยกำหนดแล้วยังไม่ส่ง ณ สิ้นวัน</p>
-          <div class="daily-grid" id="dailyTbl"></div>
-        </details>
+        <h2><svg class="i"><use href="#i-cal"/></svg>% สำเร็จ รายวัน</h2>
+        <div class="sub">ส่งทัน D+1 ÷ รวมยอดยกมา ของแต่ละวัน · ช่องว่าง = ไม่ได้กรอกส่งทัน</div>
+        <div class="heat" id="heat"></div>
       </section>
     </div>
-    <div class="muted" id="updated"></div>
   </main>
 
-  <!-- ใบสั่งขาย -->
-  <main class="wrap view" id="vOrders" hidden>
+  <!-- รายงานรายวัน (แบบชีต Sheet1 (เป้)) -->
+  <main class="wrap view" id="vReport" hidden>
     <div class="toolbar">
-      <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" type="search" placeholder="ค้นหา SO, ลูกค้า, สถานที่ส่ง, รุ่น"></div>
+      <span class="muted grow" id="reportNote">รายงานส่งสินค้าประจำวัน · ส่งภายในวันแจ้งเบิกหรือวันถัดไป · คลิกแถวเพื่อกรอกหรือแก้ยอด</span>
       <button class="btn" id="btnCsv"><svg class="i"><use href="#i-download"/></svg>ส่งออก CSV</button>
-      <button class="btn primary" id="btnNewOrder"><svg class="i"><use href="#i-plus"/></svg>เพิ่มใบสั่งขาย</button>
     </div>
-    <div class="chips" id="chips"></div>
-    <div class="card" style="margin-top:12px"><div class="tbl-wrap">
-      <table class="tbl orders"><thead><tr>
-        <th style="width:36px"><input type="checkbox" id="chkAll" aria-label="เลือกทั้งหมด"></th>
-        <th>เลขที่ SO</th><th class="c-od">วันที่แจ้งเบิก</th><th class="c-ch">ช่องทาง</th><th>ลูกค้า / สถานที่ส่ง</th><th class="r">จำนวน</th><th class="c-sd">วันที่ส่งออก</th><th>สถานะ</th>
-      </tr></thead><tbody id="orders"></tbody></table>
-    </div></div>
-    <div class="muted" id="ordersMore" style="margin-top:8px"></div>
-    <div class="bulkbar" id="bulkbar" hidden>
-      <span id="bulkTxt"></span><span class="grow"></span>
-      <button class="btn ghost" id="btnBulkClear" style="color:inherit">ยกเลิกเลือก</button>
-      <button class="btn primary" id="btnBulk"><svg class="i"><use href="#i-truck"/></svg>อัปเดตการส่ง</button>
-    </div>
+    <div class="daily-grid" id="dailyTbl"></div>
+    <p class="muted daily-note">รวมยอดยกมา = รวมยอดยกมาเมื่อวาน − ส่งทันเมื่อวาน + แจ้งเบิกวันนี้ · % สำเร็จ = ส่งทัน D+1 ÷ รวมยอดยกมา · รวมช่วง = ส่งทันทั้งช่วง ÷ (ยกมาต้นช่วง + แจ้งเบิกทั้งช่วง) · วันที่กรอก "ยอดยกมาตั้งต้น" ระบบเริ่มนับจากยอดนั้น</p>
   </main>
 
-  <!-- ไทม์ไลน์ -->
-  <main class="wrap view" id="vTimeline" hidden>
-    <div class="toolbar"><div class="chips" id="tlChips"></div></div>
-    <div class="card panel" id="timeline"></div>
+  <!-- ประวัติการบันทึก -->
+  <main class="wrap view" id="vHistory" hidden>
+    <div class="toolbar"><span class="muted">การเพิ่ม แก้ไข และลบยอดของวันในช่วงที่เลือก · ล่าสุดอยู่บน</span></div>
+    <div class="card panel" id="history"></div>
   </main>
 
   <!-- ผู้ใช้ -->
@@ -165,66 +145,25 @@
 
   <nav class="bottom" id="bottomNav">
     <button data-go="dash"><svg class="i"><use href="#i-dash"/></svg>ภาพรวม</button>
-    <button data-go="orders"><svg class="i"><use href="#i-list"/></svg>ใบสั่งขาย</button>
-    <button data-go="timeline"><svg class="i"><use href="#i-history"/></svg>ไทม์ไลน์</button>
+    <button data-go="report"><svg class="i"><use href="#i-table"/></svg>รายงาน</button>
+    <button data-go="history"><svg class="i"><use href="#i-history"/></svg>ประวัติ</button>
     <button data-go="users" class="adm"><svg class="i"><use href="#i-users"/></svg>ผู้ใช้</button>
   </nav>
 </div>
 
-<!-- รายละเอียดใบสั่งขาย -->
-<dialog id="dDetail" class="drawer">
-  <div class="hd"><div class="t"><div class="muted" id="dtSub"></div><h3 id="dtTitle"></h3></div><button class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="bd" id="dtBody"></div>
-  <div class="ft" id="dtFoot">
-    <button class="btn" id="btnEditOrder"><svg class="i"><use href="#i-edit"/></svg>แก้ไขใบสั่งขาย</button><span class="grow"></span>
-    <button class="btn primary" id="btnShipOrder"><svg class="i"><use href="#i-truck"/></svg>อัปเดตการส่งทั้งใบ</button>
-  </div>
-</dialog>
-
-<!-- เพิ่ม/แก้ใบสั่งขาย (หลายบรรทัด) -->
-<dialog id="dOrder" class="wide"><form id="fOrder" method="dialog">
-  <div class="hd"><div class="t"><h3 id="ordTitle">เพิ่มใบสั่งขาย</h3><div class="muted">ช่องที่มี * ต้องกรอก · 1 บรรทัด = สินค้า 1 รุ่น</div></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
+<!-- กรอกยอดรายวัน (E-Bike + E-Motor ของวันเดียวกัน) -->
+<dialog id="dDay" class="wide"><form id="fDay" method="dialog">
+  <div class="hd"><div class="t"><h3 id="dayTitle">บันทึกยอดรายวัน</h3><div class="muted">กรอกเฉพาะตัวเลขที่มี · รวมยอดยกมาและ % สำเร็จ ระบบคำนวณให้</div></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="bd">
-    <div class="sec"><svg class="i sm"><use href="#i-inbox"/></svg>ข้อมูลใบสั่งขาย</div>
-    <div class="grid2" id="ordHead"></div>
-    <div class="sec"><svg class="i sm"><use href="#i-box"/></svg>รายการสินค้า</div>
-    <div class="lines-ed" id="ordLines"></div>
-    <button type="button" class="btn" id="btnAddLine" style="margin-top:10px"><svg class="i"><use href="#i-plus"/></svg>เพิ่มบรรทัด</button>
-    <div class="err" id="ordErr"></div>
+    <label class="f day-date"><span>วันที่แจ้งเบิก *</span><input type="date" id="dayDate" required></label>
+    <div class="day-grid" id="dayBlocks"></div>
+    <div class="muted" id="dayMeta"></div>
+    <div class="err" id="dayErr"></div>
   </div>
-  <div class="ft"><span class="grow"></span><button type="button" class="btn" data-close>ยกเลิก</button><button class="btn primary" id="btnSaveOrder"><svg class="i"><use href="#i-check"/></svg>บันทึก</button></div>
-  <datalist id="dlCustomer"></datalist><datalist id="dlModel"></datalist><datalist id="dlShipTo"></datalist>
-</form></dialog>
-
-<!-- อัปเดตการส่ง (หลายรายการ) -->
-<dialog id="dBulk"><form id="fBulk" method="dialog">
-  <div class="hd"><div class="t"><h3>อัปเดตการส่ง</h3><div class="muted" id="bulkSub"></div></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="bd">
-    <div class="presets">
-      <button type="button" class="btn" data-preset="ship"><svg class="i"><use href="#i-truck"/></svg>ส่งออกวันนี้</button>
-      <button type="button" class="btn" data-preset="done"><svg class="i"><use href="#i-check-c"/></svg>ถึงลูกค้าวันนี้</button>
-    </div>
-    <div class="grid2">
-      <label class="f"><span>วันที่ส่งออก</span><input type="date" name="shipDate"></label>
-      <label class="f"><span>สถานะ</span><select name="status"></select></label>
-      <label class="f"><span>วันที่ถึงลูกค้า</span><input type="date" name="doneDate"></label>
-      <label class="f"><span>เหตุผลที่ล่าช้า / ไม่สำเร็จ</span><select name="reason"></select></label>
-    </div>
-    <label class="f" style="margin-top:12px"><span>หมายเหตุ (เว้นว่าง = ไม่เปลี่ยน)</span><textarea name="note"></textarea></label>
-    <p class="muted">ช่องที่เว้นว่าง หรือเลือก "ไม่เปลี่ยน" จะคงค่าเดิมของแต่ละรายการ</p>
-    <div class="err" id="bulkErr"></div>
-  </div>
-  <div class="ft"><span class="grow"></span><button type="button" class="btn" data-close>ยกเลิก</button><button class="btn primary" id="btnSaveBulk"><svg class="i"><use href="#i-check"/></svg>บันทึก</button></div>
-</form></dialog>
-
-<!-- แก้ไขรายการเดียว (ฟอร์มสร้างจาก APP.FIELDS) -->
-<dialog id="dRec"><form id="fRec" method="dialog">
-  <div class="hd"><div class="t"><h3 id="recTitle"></h3></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div class="bd"><div class="grid2" id="recFields"></div><div id="recMeta"></div><div class="err" id="recErr"></div></div>
   <div class="ft">
-    <button type="button" class="btn danger" id="btnDel" hidden><svg class="i"><use href="#i-trash"/></svg>ลบรายการ</button><span class="grow"></span>
-    <button type="button" class="btn" data-close>ปิด</button>
-    <button class="btn primary" id="btnSave"><svg class="i"><use href="#i-check"/></svg>บันทึก</button>
+    <button type="button" class="btn danger" id="btnDayDel" hidden><svg class="i"><use href="#i-trash"/></svg>ลบยอดของวันนี้</button><span class="grow"></span>
+    <button type="button" class="btn" data-close>ยกเลิก</button>
+    <button class="btn primary" id="btnDaySave"><svg class="i"><use href="#i-check"/></svg>บันทึก</button>
   </div>
 </form></dialog>
 
@@ -296,13 +235,6 @@ window.API_URL = window.API_URL || '';
   let TOKEN = store.get('token');
   let D = null;              // ผลจาก getData
   let VIEW = store.get('view') || 'dash';
-  let ST_FILTER = '';        // กรองสถานะในหน้าใบสั่งขาย
-  let TL_FILTER = '';        // กรองเหตุการณ์ในไทม์ไลน์
-  let SEL = new Set();       // SO ที่เลือก
-  let CUR_SO = null;         // SO ที่เปิดรายละเอียด
-  let EDIT = null;           // รายการที่แก้ใน dRec
-  let ORDER_EDIT = null;     // ใบสั่งขายที่แก้ใน dOrder (null = เพิ่มใหม่)
-  let BULK_IDS = [];
   let EDIT_USER = null;
   const charts = {};
   const TOUCH = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -325,12 +257,9 @@ window.API_URL = window.API_URL || '';
   const n0 = (v) => (Number(v) || 0).toLocaleString('th-TH');
   const pct = (v) => (v == null ? '–' : (v * 100).toLocaleString('th-TH', { maximumFractionDigits: 1 }) + '%');
   const dShort = (v) => { if (!v) return ''; const d = new Date(v + 'T00:00:00'); return isNaN(d) ? v : d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }); };
-  const dDay = (v) => new Date(v + 'T00:00:00').toLocaleDateString('th-TH', { weekday: 'short' });
+  const dDay = (v) => ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'][new Date(v + 'T00:00:00').getDay()];   // แบบเดียวกับชีต
   const dLong = (v) => new Date(v + 'T00:00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
   const field = (k) => D.app.fields.filter((f) => f.key === k)[0];
-  const tone = (v) => D.app.tone[v] || (v === D.app.done ? 'ok' : 'warn');
-  const stIcon = { 'รอส่ง': 'inbox', 'ระหว่างขนส่ง': 'truck', 'ส่งสำเร็จ': 'check-c', 'ไม่สำเร็จ': 'x-c', 'ยกเลิก': 'x' };
-  const tag = (s) => s ? '<span class="tag ' + tone(s) + '">' + icon(stIcon[s] || 'box') + esc(s) + '</span>' : '';
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
   // ---------- login
@@ -397,19 +326,15 @@ window.API_URL = window.API_URL || '';
   }
   function setData(d) {
     D = d; enterApp();
-    if (!$('fChannel').options[1]) {
-      field('channel').options.forEach((o) => $('fChannel').add(new Option(o, o)));
-      field('ptype').options.forEach((o) => $('fType').add(new Option(o, o)));
-      $('fChannel').value = store.get('fChannel') || ''; $('fType').value = store.get('fType') || '';
+    if (!$('fType').options[1]) {
+      field('ptype').options.forEach((o) => $('fType').add(new Option(D.app.types[o] || o, o)));
+      $('fType').value = store.get('fType') || '';
     }
     render();
-    if (CUR_SO && $('dDetail').open) openDetail(CUR_SO);
   }
-  // รายการหลังกรองช่องทาง/ประเภท
-  function rows() {
-    const ch = $('fChannel').value, ty = $('fType').value;
-    return D.records.filter((r) => (!ch || r.channel === ch) && (!ty || r.ptype === ty));
-  }
+  const TYPES = () => field('ptype').options;
+  const shownTypes = () => ($('fType').value ? [$('fType').value] : TYPES());
+  const report = (t) => dailyReport_(D.records.filter((x) => x.ptype === t), D.range.from, D.range.to, todayStr());
 
   function render() {
     document.title = D.app.name;
@@ -418,29 +343,27 @@ window.API_URL = window.API_URL || '';
     $('whoRole').textContent = D.me.roleName;
     $('avatar').textContent = (D.me.name || D.me.username).trim().slice(0, 1).toUpperCase();
     document.querySelectorAll('.adm').forEach((b) => { b.hidden = !D.can.listUsers; });
-    $('btnNewOrder').hidden = !D.can.saveRecords;
-    $('btnEditOrder').hidden = !D.can.saveRecords;
-    $('btnShipOrder').hidden = !D.can.bulkUpdate;
+    $('btnEnter').hidden = !D.can.saveRecords;
     const r = D.range;
     $('rangeNote').textContent = dLong(r.from) + ' – ' + dLong(r.to) + ' · ข้อมูล ณ ' + dShort(D.updated.slice(0, 10)) + ' ' + D.updated.slice(11, 16) + ' น.';
     showView(VIEW, true);
   }
 
   // ---------- เปลี่ยนหน้า
-  const TITLES = { dash: 'ภาพรวม', orders: 'ใบสั่งขาย', timeline: 'ไทม์ไลน์การส่ง', users: 'จัดการผู้ใช้' };
-  function showView(name, noLoad) {
-    if (name === 'users' && D && !D.can.listUsers) name = 'dash';
+  const TITLES = { dash: 'ภาพรวม', report: 'รายงานรายวัน', history: 'ประวัติการบันทึก', users: 'จัดการผู้ใช้' };
+  function showView(name) {
+    if (!TITLES[name] || (name === 'users' && D && !D.can.listUsers)) name = 'dash';
     VIEW = name; store.set('view', name);
-    $('vDash').hidden = name !== 'dash'; $('vOrders').hidden = name !== 'orders';
-    $('vTimeline').hidden = name !== 'timeline'; $('vUsers').hidden = name !== 'users';
+    $('vDash').hidden = name !== 'dash'; $('vReport').hidden = name !== 'report';
+    $('vHistory').hidden = name !== 'history'; $('vUsers').hidden = name !== 'users';
     $('viewTitle').textContent = TITLES[name];
     document.querySelectorAll('[data-go]').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
     document.querySelectorAll('#filters .ctl,#rangeNote').forEach((el) => { el.style.visibility = name === 'users' ? 'hidden' : ''; });
     $('customRange').hidden = $('fPeriod').value !== 'custom';
     if (!D) return;
     if (name === 'dash') renderDash();
-    if (name === 'orders') renderOrders();
-    if (name === 'timeline') renderTimeline();
+    if (name === 'report') renderReport();
+    if (name === 'history') loadHistory();
     if (name === 'users') loadUsers();
   }
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { showView(b.dataset.go); window.scrollTo(0, 0); }));
@@ -448,66 +371,81 @@ window.API_URL = window.API_URL || '';
   $('fPeriod').addEventListener('change', () => {
     $('customRange').hidden = $('fPeriod').value !== 'custom';
     if ($('fPeriod').value === 'custom') { const p = D.range; $('fFrom').value = p.from; $('fTo').value = p.to; return; }
-    SEL.clear(); load();
+    load();
   });
-  ['fFrom', 'fTo'].forEach((id) => $(id).addEventListener('change', () => { if ($('fFrom').value && $('fTo').value) { SEL.clear(); load(); } }));
-  ['fChannel', 'fType'].forEach((id) => $(id).addEventListener('change', () => { store.set(id, $(id).value); SEL.clear(); showView(VIEW, true); }));
+  ['fFrom', 'fTo'].forEach((id) => $(id).addEventListener('change', () => { if ($('fFrom').value && $('fTo').value) load(); }));
+  $('fType').addEventListener('change', () => { store.set('fType', $('fType').value); showView(VIEW); });
+  $('btnEnter').addEventListener('click', () => openDay(todayStr()));
 
   // ================================================================ ภาพรวม
+  // รวมหลายประเภทเป็นตัวเลขเดียว (บวกกันตรง ๆ ทั้งรายวันและรวมช่วง)
+  function combined() {
+    const reps = shownTypes().map((t) => ({ t: t, r: report(t) }));
+    const days = reps[0].r.days.map((d, i) => {
+      const o = { date: d.date, ordered: null, shipped: null, carry: 0, reasons: [] };
+      reps.forEach((x) => {
+        const y = x.r.days[i];
+        if (y.ordered != null) o.ordered = (o.ordered || 0) + y.ordered;
+        if (y.shipped != null) o.shipped = (o.shipped || 0) + y.shipped;
+        o.carry += y.carry;
+        o.reasons = o.reasons.concat(y.reasons);
+      });
+      o.pct = o.shipped != null && o.carry ? o.shipped / o.carry : null;
+      return o;
+    });
+    const s = { opening: 0, ordered: 0, shipped: 0, workload: 0, left: 0, reasons: {}, reasonDays: {} };
+    reps.forEach((x) => {
+      ['opening', 'ordered', 'shipped', 'workload', 'left'].forEach((k) => { s[k] += x.r.sum[k]; });
+      x.r.days.forEach((d) => d.reasons.forEach((y) => {
+        s.reasons[y.reason] = (s.reasons[y.reason] || 0) + (y.qty || 0);
+        s.reasonDays[y.reason] = (s.reasonDays[y.reason] || 0) + 1;
+      }));
+    });
+    s.pct = s.workload ? s.shipped / s.workload : null;
+    return { reps: reps, days: days, sum: s };
+  }
+
   function renderDash() {
-    const r = D.range, data = buildDashboard_(rows(), r.from, r.to, todayStr()), k = data.kpi;
+    const c = combined(), s = c.sum, today = todayStr();
+    // วันที่ผ่านมาแล้วในช่วง ที่ยังไม่มียอดของประเภทใดเลย
+    const have = {};
+    D.records.forEach((x) => { if (shownTypes().indexOf(x.ptype) >= 0) have[x.date] = 1; });
+    const missing = c.days.filter((d) => d.date <= today && !have[d.date]).map((d) => d.date);
+    const lastDay = c.days.length ? c.days[c.days.length - 1].date : D.range.to;
     const tile = (ic, lb, v, unit, ft, hero) => '<div class="card kpi' + (hero ? ' hero' : '') + '"><div class="lb"><span class="ic">' + icon(ic) + '</span>' + lb + '</div>' +
       '<div class="v num">' + v + (unit ? '<small>' + unit + '</small>' : '') + '</div><div class="ft">' + ft + '</div></div>';
     $('kpis').innerHTML = [
-      tile('target', 'ส่งทันกำหนด', pct(k.onTimePct), '', n0(k.onTime) + ' จาก ' + n0(k.ordered) + ' คัน' +
-        '<div class="bar-track"><i style="width:' + Math.round((k.onTimePct || 0) * 100) + '%"></i></div>' +
-        '<div class="alt" title="สูตรเดียวกับไฟล์ Excel เดิม: ส่งออกในช่วง ÷ (ยอดยกมาต้นช่วง + แจ้งเบิกในช่วง) นับคันที่ส่งช้าด้วย">% สำเร็จแบบรายงานเดิม <b class="num">' + pct(k.clearPct) + '</b>' +
-        '<span class="num">ส่ง ' + n0(k.shippedInRange) + ' ÷ (ยกมา ' + n0(k.opening) + ' + แจ้ง ' + n0(k.ordered) + ')</span></div>', true),
-      tile('inbox', 'แจ้งเบิก', n0(k.ordered), 'คัน', n0(k.orders) + ' ใบสั่งขาย'),
-      tile('box', 'ค้างส่ง', n0(k.pending), 'คัน', k.overdue ? '<span class="warnline">' + icon('alert', 'sm') + 'เกินกำหนด ' + n0(k.overdue) + ' คัน</span>' : 'ไม่มีรายการเกินกำหนด'),
-      tile('truck', 'ระหว่างขนส่ง', n0(k.inTransit), 'คัน', 'ส่งสำเร็จ ' + n0(k.delivered) + ' · ไม่สำเร็จ ' + n0(k.failed)),
-      tile('timer', 'ระยะเวลาส่งเฉลี่ย', k.leadDays == null ? '–' : k.leadDays.toLocaleString('th-TH', { maximumFractionDigits: 1 }), 'วัน', 'จากวันแจ้งเบิกถึงวันส่งออก'),
+      tile('target', '% สำเร็จ', pct(s.pct), '', 'ส่งทัน ' + n0(s.shipped) + ' ÷ (ยกมา ' + n0(s.opening) + ' + แจ้งเบิก ' + n0(s.ordered) + ') คัน' +
+        '<div class="bar-track"><i style="width:' + Math.min(100, Math.round((s.pct || 0) * 100)) + '%"></i></div>', true),
+      tile('inbox', 'Order แจ้งเบิก', n0(s.ordered), 'คัน', 'ยกมาต้นช่วง ' + n0(s.opening) + ' คัน'),
+      tile('truck', 'ส่งทัน D+1', n0(s.shipped), 'คัน', 'รวมทั้งช่วงที่เลือก'),
+      tile('box', 'ค้างยกไป', n0(s.left), 'คัน', 'ณ สิ้นวันที่ ' + dShort(lastDay)),
+      tile('cal', 'วันที่ยังไม่บันทึก', n0(missing.length), 'วัน', missing.length ? '<span class="warnline">' + icon('alert', 'sm') + 'ล่าสุด ' + dShort(missing[missing.length - 1]) + '</span>' : 'บันทึกครบทุกวัน'),
     ].join('');
 
-    const segs = (obj, colors) => Object.keys(obj).map((name, i) => {
-      const g = obj[name], p = g.ordered ? g.onTime / g.ordered : null;
-      return '<div class="row"><b><span class="dot" style="background:' + colors[i % colors.length] + '"></span>' + esc(name) + '</b><span class="pct num">' + pct(p) + '</span>' +
-        '<div class="bar-track"><i style="width:' + Math.round((p || 0) * 100) + '%;background:' + colors[i % colors.length] + '"></i></div>' +
-        '<div class="meta num">ส่งทัน ' + n0(g.onTime) + ' / แจ้งเบิก ' + n0(g.ordered) + ' คัน · ค้าง ' + n0(g.pending) + ' คัน</div></div>';
+    const colors = { 'E-Bike': 'var(--series-1)', 'E-Motor': 'var(--series-2)' };
+    $('segType').innerHTML = c.reps.map((x) => {
+      const u = x.r.sum;
+      return '<div class="row"><b><span class="dot" style="background:' + colors[x.t] + '"></span>' + esc(D.app.types[x.t] || x.t) + '</b><span class="pct num">' + pct(u.pct) + '</span>' +
+        '<div class="bar-track"><i style="width:' + Math.min(100, Math.round((u.pct || 0) * 100)) + '%;background:' + colors[x.t] + '"></i></div>' +
+        '<div class="meta num">ส่งทัน ' + n0(u.shipped) + ' ÷ (ยกมา ' + n0(u.opening) + ' + แจ้งเบิก ' + n0(u.ordered) + ') · ค้างยกไป ' + n0(u.left) + ' คัน</div></div>';
     }).join('');
-    $('segType').innerHTML = segs(data.byType, ['var(--series-1)', 'var(--series-2)']);
-    $('segChannel').innerHTML = segs(data.byChannel, ['var(--series-1)', 'var(--series-2)', 'var(--series-3)']);
 
-    $('topPending').innerHTML = data.topPending.length ? data.topPending.map((x) => '<tr><td>' + esc(x.model) + '</td><td class="r num"><b>' + n0(x.qty) + '</b></td></tr>').join('')
-      : '<tr><td colspan="2" class="muted">ไม่มีรายการค้างส่ง</td></tr>';
-    $('dailyTbl').innerHTML = dailyTables(r);
-    $('updated').textContent = '';
-    if (TOUCH) $('dailyHint').textContent = 'จำนวนคัน · เส้น = ยอดค้างส่งสิ้นวัน · แตะแท่งดูตัวเลข แตะซ้ำเพื่อดูไทม์ไลน์วันนั้น';
-    drawCharts(data);
+    // % สำเร็จรายวันแบบปฏิทิน (แถว = ประเภท)
+    $('heat').innerHTML = c.reps.map((x) => '<div class="hrow"><span class="ht">' + esc(x.t) + '</span><div class="hcells">' + x.r.days.map((d) => {
+      const p = d.pct, lv = p == null ? 0 : p >= 0.6 ? 4 : p >= 0.4 ? 3 : p >= 0.2 ? 2 : 1;
+      return '<button type="button" class="hc l' + lv + '" data-day="' + d.date + '" title="' + esc(dDay(d.date) + ' ' + dShort(d.date) + ' · ' + (p == null ? 'ไม่มีส่งทัน' : pct(p) + ' (' + n0(d.shipped) + '/' + n0(d.carry) + ' คัน)')) + '"><span>' + Number(d.date.slice(8)) + '</span></button>';
+    }).join('') + '</div></div>').join('') +
+      '<div class="hkey"><span class="hc l0"></span>ไม่มีส่ง<span class="hc l1"></span>&lt;20%<span class="hc l2"></span>20–39%<span class="hc l3"></span>40–59%<span class="hc l4"></span>60%+</div>';
+    if (TOUCH) $('dailyHint').textContent = 'จำนวนคัน · เส้น = รวมยอดยกมา · แตะแท่งดูตัวเลข แตะซ้ำเพื่อแก้ยอดวันนั้น';
+    drawCharts(c);
   }
+  $('heat').addEventListener('click', (ev) => { const b = ev.target.closest('[data-day]'); if (b) dayAction(b.dataset.day); });
+  function dayAction(date) { if (D.can.saveRecords) openDay(date); else { showView('report'); } }
 
-  // ตารางรายวันแบบไฟล์ Excel เดิม: แยกจักรยานไฟฟ้า / มอไซค์ไฟฟ้า ซ้าย-ขวา (เลือกประเภทแล้วเหลือตารางเดียว)
-  function dailyTables(r) {
-    const types = $('fType').value ? [$('fType').value] : field('ptype').options;
-    const reasonsTxt = (o) => Object.keys(o).sort((a, b) => o[b] - o[a]).map((x) => esc(x) + ' ' + n0(o[x])).join(' · ');
-    return types.map((t) => {
-      const dd = buildDashboard_(rows().filter((x) => x.ptype === t), r.from, r.to, todayStr()), k = dd.kpi;
-      const body = dd.days.filter((d) => d.carry != null && (d.carry || d.ordered || d.shipped)).map((d) =>
-        '<tr><td class="dt">' + dShort(d.date) + '</td><td class="r num">' + (d.ordered ? n0(d.ordered) : '') + '</td><td class="r num">' + n0(d.carry) + '</td><td class="r num">' + (d.shipped ? n0(d.shipped) : '') +
-        '</td><td class="r num">' + (d.shipped ? pct(d.clearPct) : '') + '</td><td class="why">' + reasonsTxt(d.lateReasons) + '</td></tr>').join('') ||
-        '<tr><td colspan="6" class="muted">ไม่มีข้อมูลในช่วงนี้</td></tr>';
-      const left = k.workload - k.shippedInRange;
-      return '<div class="daily"><h3>' + esc(t) + '</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่แจ้งเบิก</th><th class="r">แจ้งเบิก (คัน)</th><th class="r">รวมยอดยกมา (คัน)</th><th class="r">ส่งออก (คัน)</th><th class="r">% สำเร็จ</th><th>เหตุผลที่ไม่สำเร็จ / จำนวนคัน</th></tr></thead><tbody>' + body + '</tbody>' +
-        '<tfoot><tr><td>รวมช่วง</td><td class="r num">' + n0(k.ordered) + '</td><td class="r num">' + n0(k.workload) + '</td><td class="r num">' + n0(k.shippedInRange) + '</td><td class="r num">' + pct(k.clearPct) + '</td><td class="why">' +
-        (left > 0 ? 'ค้างสิ้นช่วง ' + n0(left) + ' คัน' : '') + (k.opening ? (left > 0 ? ' · ' : '') + 'ยกมาต้นช่วง ' + n0(k.opening) + ' คัน' : '') + '</td></tr></tfoot></table></div></div>';
-    }).join('');
-  }
-
-  function drawCharts(data) {
+  function drawCharts(c) {
     if (!window.Chart) {
-      // โหลด Chart.js ไม่ได้ (เน็ตช้า/ถูกบล็อก) → แจ้ง และเปิดตารางรายวันให้ดูแทน (ไม่ลบ canvas เผื่อโหลดได้ภายหลัง)
-      ['chDaily', 'chReason'].forEach((id) => { $(id).hidden = true; if (!$(id + 'Off')) $(id).insertAdjacentHTML('afterend', '<div class="empty" id="' + id + 'Off">โหลดกราฟไม่ได้ ตรวจอินเทอร์เน็ตแล้วกดโหลดข้อมูลใหม่ · ดูตารางรายวันด้านล่างแทน</div>'); });
-      $('dailyMore').open = true;
+      ['chDaily', 'chReason'].forEach((id) => { $(id).hidden = true; if (!$(id + 'Off')) $(id).insertAdjacentHTML('afterend', '<div class="empty" id="' + id + 'Off">โหลดกราฟไม่ได้ ตรวจอินเทอร์เน็ตแล้วกดโหลดข้อมูลใหม่ · ดูตัวเลขที่หน้ารายงานรายวันแทน</div>'); });
       return;
     }
     ['chDaily', 'chReason'].forEach((id) => { $(id).hidden = false; if ($(id + 'Off')) $(id + 'Off').remove(); });
@@ -515,376 +453,222 @@ window.API_URL = window.API_URL || '';
     Chart.defaults.font.family = css('--font');
     Chart.defaults.color = text2;
     const tip = { backgroundColor: css('--brand-deep'), titleColor: surf, bodyColor: surf, padding: 10, cornerRadius: 8, boxPadding: 4 };
-    const scales = (stack) => ({
-      x: { grid: { display: false }, border: { color: line }, ticks: { maxRotation: 0, autoSkipPadding: 8 } },
-      y: { beginAtZero: true, grid: { color: line }, border: { display: false }, ticks: { precision: 0 }, title: { display: true, text: 'คัน' } },
-    });
-    const days = data.days;
-    const cfg = {
+    const days = c.days;
+    const oneMonth = days.length && days[0].date.slice(0, 7) === days[days.length - 1].date.slice(0, 7);
+    if (charts.daily) charts.daily.destroy();
+    charts.daily = new Chart($('chDaily'), {
       data: {
-        // ช่วงข้ามเดือน → แสดง วัน/เดือน
-        labels: days.map((d) => (days[0].date.slice(0, 7) === days[days.length - 1].date.slice(0, 7) ? String(Number(d.date.slice(8))) : Number(d.date.slice(8)) + '/' + Number(d.date.slice(5, 7)))),
+        labels: days.map((d) => (oneMonth ? String(Number(d.date.slice(8))) : Number(d.date.slice(8)) + '/' + Number(d.date.slice(5, 7)))),
         datasets: [
-          { type: 'line', label: 'ค้างส่งสิ้นวัน', data: days.map((d) => d.backlog), borderColor: ref, backgroundColor: ref, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.25, order: 0, spanGaps: false },
-          { type: 'bar', label: 'แจ้งเบิก', data: days.map((d) => d.ordered), backgroundColor: s1, borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 18, order: 1 },
-          { type: 'bar', label: 'ส่งออก', data: days.map((d) => d.shipped), backgroundColor: s2, borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 18, order: 1 },
+          { type: 'line', label: 'รวมยอดยกมา', data: days.map((d) => d.carry), borderColor: ref, backgroundColor: ref, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.25, order: 0 },
+          { type: 'bar', label: 'Order แจ้งเบิก', data: days.map((d) => d.ordered), backgroundColor: s1, borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 18, order: 1 },
+          { type: 'bar', label: 'ส่งทัน D+1', data: days.map((d) => d.shipped), backgroundColor: s2, borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 18, order: 1 },
         ],
       },
       options: {
         maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
         plugins: { legend: { display: false }, tooltip: Object.assign({}, tip, { callbacks: {
           title: (it) => { const d = days[it[0].dataIndex]; return dDay(d.date) + ' ' + dLong(d.date); },
-          label: (c) => ' ' + c.dataset.label + ': ' + (c.raw == null ? '–' : n0(c.raw)) + ' คัน',
-          afterBody: (it) => { const d = days[it[0].dataIndex]; return d.ordered ? 'ส่งทันกำหนด ' + n0(d.onTime) + ' คัน (' + pct(d.onTime / d.ordered) + ')' : ''; },
+          label: (x) => ' ' + x.dataset.label + ': ' + (x.raw == null ? '–' : n0(x.raw)) + ' คัน',
+          afterBody: (it) => { const d = days[it[0].dataIndex]; return d.pct != null ? '% สำเร็จ ' + pct(d.pct) : ''; },
         } }) },
-        scales: scales(),
-        // คลิกวัน → ไปไทม์ไลน์ · จอสัมผัส: แตะครั้งแรกดูตัวเลข แตะวันเดิมซ้ำเพื่อไป
+        scales: {
+          x: { grid: { display: false }, border: { color: line }, ticks: { maxRotation: 0, autoSkipPadding: 8 } },
+          y: { beginAtZero: true, grid: { color: line }, border: { display: false }, ticks: { precision: 0 }, title: { display: true, text: 'คัน' } },
+        },
+        // คลิกวัน → แก้ยอดวันนั้น · จอสัมผัส: แตะครั้งแรกดูตัวเลข แตะวันเดิมซ้ำเพื่อไป
         onClick: (ev, els) => {
           if (!els.length) return;
           const i = els[0].index;
           if (TOUCH && LAST_TAP !== i) { LAST_TAP = i; return; }
-          LAST_TAP = null; TL_JUMP = days[i].date; showView('timeline'); window.scrollTo(0, 0);
+          LAST_TAP = null; dayAction(days[i].date);
         },
         onHover: (ev, els) => { ev.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
       },
-    };
-    if (charts.daily) charts.daily.destroy();
-    charts.daily = new Chart($('chDaily'), cfg);
+    });
 
-    const rs = Object.keys(data.reasons).map((k) => ({ k: k, v: data.reasons[k] })).sort((a, b) => b.v - a.v);
+    const rs = Object.keys(c.sum.reasonDays).map((k) => ({ k: k, v: c.sum.reasons[k], n: c.sum.reasonDays[k] })).sort((a, b) => b.v - a.v || b.n - a.n);
     if (charts.reason) charts.reason.destroy();
-    if (!rs.length) { $('chReason').hidden = true; $('chReason').parentNode.dataset.empty = '1'; if (!$('reasonEmpty')) $('chReason').insertAdjacentHTML('afterend', '<div class="empty" id="reasonEmpty">' + icon('check-c') + '<br>ไม่มีรายการล่าช้าในช่วงนี้</div>'); return; }
+    if (!rs.length) { $('chReason').hidden = true; if (!$('reasonEmpty')) $('chReason').insertAdjacentHTML('afterend', '<div class="empty" id="reasonEmpty">' + icon('check-c') + '<br>ไม่มีการระบุเหตุผลในช่วงนี้</div>'); return; }
     $('chReason').hidden = false; if ($('reasonEmpty')) $('reasonEmpty').remove();
     charts.reason = new Chart($('chReason'), {
       type: 'bar',
-      data: { labels: rs.map((x) => x.k), datasets: [{ label: 'คัน', data: rs.map((x) => x.v), backgroundColor: s1, borderRadius: 4, borderSkipped: 'left', maxBarThickness: 22 }] },
-      options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: Object.assign({}, tip, { callbacks: { label: (c) => ' ' + n0(c.raw) + ' คัน' } }) },
+      data: { labels: rs.map((x) => x.k + ' · ' + x.n + ' วัน'), datasets: [{ label: 'คัน', data: rs.map((x) => x.v), backgroundColor: s1, borderRadius: 4, borderSkipped: 'left', maxBarThickness: 22, minBarLength: 3 }] },
+      options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: Object.assign({}, tip, { callbacks: { label: (x) => ' ' + n0(x.raw) + ' คัน (ระบุจำนวน) · พบ ' + rs[x.dataIndex].n + ' วัน' } }) },
         scales: { x: { beginAtZero: true, grid: { color: line }, border: { display: false }, ticks: { precision: 0 } }, y: { grid: { display: false }, border: { color: line } } } },
     });
   }
 
-  // ================================================================ ใบสั่งขาย
-  // ใบที่แจ้งเบิกในช่วง + ใบเก่าที่ยังค้าง/ส่งในช่วง (ใช้ทั้งนับตัวเลขบนปุ่มสถานะและแสดงรายการ)
-  function baseOrders() {
-    const r = D.range;
-    return groupOrders_(sortRecords_(rows(), D.app.sort))
-      .filter((o) => o.orderDate >= r.from || o.status === 'รอส่ง' || o.status === 'ระหว่างขนส่ง' || o.shipDate >= r.from);
+  // ================================================================ รายงานรายวัน (หน้าตาเดียวกับชีต Sheet1 (เป้))
+  const reasonsTxt = (list) => list.map((x) => esc(x.reason) + (x.qty ? ' ' + n0(x.qty) + ' คัน' : '')).join(', ');
+  function renderReport() {
+    const today = todayStr();
+    $('dailyTbl').innerHTML = shownTypes().map((t) => {
+      const rp = report(t), u = rp.sum;
+      const body = rp.days.length ? rp.days.slice().map((d) => {
+        const miss = !d.id && d.date <= today;
+        return '<tr class="click' + (miss ? ' miss' : '') + '" data-day="' + d.date + '"><td class="dt">' + dShort(d.date) + '</td><td class="wd">' + dDay(d.date) + '</td>' +
+          '<td class="r num">' + (d.ordered != null ? n0(d.ordered) : '') + '</td>' +
+          '<td class="r num">' + n0(d.carry) + (d.opening != null ? '<span class="opn" title="ยอดยกมาตั้งต้น ' + n0(d.opening) + ' คัน">ตั้งต้น</span>' : '') + '</td>' +
+          '<td class="r num">' + (d.shipped != null ? n0(d.shipped) : '') + '</td><td class="r num pc">' + (d.pct != null ? pct(d.pct) : '') + '</td>' +
+          '<td class="why">' + reasonsTxt(d.reasons) + (d.note ? (d.reasons.length ? ' · ' : '') + '<span class="muted">' + esc(d.note) + '</span>' : '') + (miss ? '<span class="muted">ยังไม่บันทึก</span>' : '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="7" class="muted">ไม่มีวันในช่วงนี้</td></tr>';
+      return '<div class="daily card"><h3>' + esc(D.app.types[t] || t) + ' <span class="muted">หน่วย: คัน</span></h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th colspan="2">วันที่แจ้งเบิก</th><th class="r">Order<br>แจ้งเบิก</th><th class="r">รวม<br>ยอดยกมา</th><th class="r">ส่งทัน<br>D+1</th><th class="r">%<br>สำเร็จ</th><th>เหตุผลที่ไม่สำเร็จ<br>/ จำนวนคัน</th></tr></thead><tbody>' + body + '</tbody>' +
+        '<tfoot><tr><td colspan="2">รวมช่วง</td><td class="r num">' + n0(u.ordered) + '</td><td class="r num">' + n0(u.workload) + '</td><td class="r num">' + n0(u.shipped) + '</td><td class="r num">' + pct(u.pct) + '</td><td class="why">ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + '</td></tr></tfoot></table></div></div>';
+    }).join('');
+    $('reportNote').textContent = 'รายงานส่งสินค้าประจำวัน · ส่งภายในวันแจ้งเบิกหรือวันถัดไป' + (D.can.saveRecords ? ' · คลิกแถวเพื่อกรอกหรือแก้ยอด' : '');
   }
-  function orderList() {
-    const q = $('q').value.trim().toLowerCase();
-    return baseOrders().filter((o) => {
-      if (ST_FILTER && o.status !== ST_FILTER) return false;
-      if (!q) return true;
-      return [o.so, o.customer, o.shipTo].concat(o.lines.map((l) => l.model + ' ' + l.note)).join(' ').toLowerCase().indexOf(q) >= 0;
-    });
-  }
-  function renderOrders() {
-    const all = baseOrders();
-    const cnt = {};
-    all.forEach((o) => { cnt[o.status] = (cnt[o.status] || 0) + 1; });
-    $('chips').innerHTML = [''].concat(field('status').options).map((s) =>
-      '<button class="chip' + (s === ST_FILTER ? ' on' : '') + '" data-f="' + esc(s) + '">' + (s ? icon(stIcon[s], 'sm') : '') + esc(s || 'ทุกสถานะ') + ' <span class="n">' + (s ? cnt[s] || 0 : all.length) + '</span></button>').join('');
-    const list = orderList();
-    const LIMIT = 300;
-    $('orders').innerHTML = list.length ? list.slice(0, LIMIT).map((o) => {
-      const late = !o.shipDate && o.status === 'รอส่ง' && todayStr() > shipTarget_(o);
-      return '<tr class="click' + (SEL.has(o.so) ? ' sel' : '') + '" data-so="' + esc(o.so) + '">' +
-        '<td class="c-chk"><label><input type="checkbox" data-chk="' + esc(o.so) + '"' + (SEL.has(o.so) ? ' checked' : '') + ' aria-label="เลือก ' + esc(o.so) + '"' + (D.can.bulkUpdate ? '' : ' disabled') + '></label></td>' +
-        '<td class="c-so"><b>' + esc(o.so) + '</b><span class="muted"> · ' + o.lines.length + ' รายการ</span>' +
-        '<span class="sub">' + dShort(o.orderDate) + ' · ' + esc(o.channel) + (o.shipDate ? ' · ส่ง ' + dShort(o.shipDate) : '') + '</span></td>' +
-        '<td class="c-od">' + dShort(o.orderDate) + '</td><td class="c-ch">' + esc(o.channel) + '</td>' +
-        '<td class="c-cust"><span class="cust">' + esc(o.customer) + '</span>' + (o.shipTo ? '<span class="muted">' + esc(o.shipTo) + '</span>' : '') + '</td>' +
-        '<td class="c-qty r num"><b>' + n0(o.qty) + '</b> คัน</td><td class="c-sd">' + (dShort(o.shipDate) || '<span class="muted">–</span>') + '</td>' +
-        '<td class="c-st">' + tag(o.status) + (o.mixed ? ' <span class="tag muted">บางส่วน</span>' : '') + (late ? ' <span class="tag bad">' + icon('alert') + 'เกินกำหนด</span>' : '') + '</td></tr>';
-    }).join('') : '<tr><td colspan="8"><div class="empty">' + icon('inbox') + '<br>ไม่มีใบสั่งขายตามเงื่อนไข</div></td></tr>';
-    $('ordersMore').textContent = list.length > LIMIT ? 'แสดง ' + LIMIT + ' จาก ' + list.length + ' ใบ ใช้ช่องค้นหาเพื่อกรอง' : list.length + ' ใบสั่งขาย · ' + n0(list.reduce((a, o) => a + o.qty, 0)) + ' คัน';
-    $('chkAll').checked = list.length > 0 && list.every((o) => SEL.has(o.so));
-    $('chkAll').disabled = !D.can.bulkUpdate;
-    renderBulkbar();
-  }
-  function renderBulkbar() {
-    const sel = groupOrders_(rows()).filter((o) => SEL.has(o.so));
-    $('bulkbar').hidden = !sel.length;
-    $('bulkTxt').textContent = 'เลือก ' + sel.length + ' ใบ · ' + sel.reduce((a, o) => a + o.lines.length, 0) + ' รายการ · ' + n0(sel.reduce((a, o) => a + o.qty, 0)) + ' คัน';
-  }
-  $('q').addEventListener('input', renderOrders);
-  $('chips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-f]'); if (!b) return; ST_FILTER = b.dataset.f; renderOrders(); });
-  $('orders').addEventListener('click', (ev) => {
-    const c = ev.target.closest('[data-chk]');
-    if (c) { c.checked ? SEL.add(c.dataset.chk) : SEL.delete(c.dataset.chk); c.closest('tr').classList.toggle('sel', c.checked); renderBulkbar(); return; }
-    if (ev.target.closest('.c-chk')) return;
-    const tr = ev.target.closest('[data-so]'); if (tr) openDetail(tr.dataset.so);
-  });
-  $('chkAll').addEventListener('change', () => { orderList().forEach((o) => { $('chkAll').checked ? SEL.add(o.so) : SEL.delete(o.so); }); renderOrders(); });
-  $('btnBulkClear').addEventListener('click', () => { SEL.clear(); renderOrders(); });
-  $('btnBulk').addEventListener('click', () => {
-    const ids = [];
-    groupOrders_(rows()).filter((o) => SEL.has(o.so)).forEach((o) => o.lines.forEach((l) => { if (l.status !== 'ยกเลิก') ids.push(l.id); }));
-    openBulk(ids, SEL.size + ' ใบสั่งขาย');
-  });
-  $('btnNewOrder').addEventListener('click', () => openOrder(null));
+  $('dailyTbl').addEventListener('click', (ev) => { const tr = ev.target.closest('[data-day]'); if (tr && D.can.saveRecords) openDay(tr.dataset.day); });
 
-  // ส่งออก CSV ตามที่กรองอยู่ (เปิดใน Excel ได้ภาษาไทยถูก)
+  // ส่งออก CSV ตามที่แสดง (เปิดใน Excel ได้ภาษาไทยถูก)
   $('btnCsv').addEventListener('click', () => {
-    const fs = D.app.fields;
-    const lines = [];
-    orderList().forEach((o) => o.lines.forEach((l) => lines.push(l)));
     const cell = (v) => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    const csv = '﻿' + [['ID'].concat(fs.map((f) => f.label)).map(cell).join(',')]
-      .concat(lines.map((l) => [l.id].concat(fs.map((f) => l[f.key])).map(cell).join(','))).join('\r\n');
+    const out = [['ประเภท', 'วันที่แจ้งเบิก', 'วัน', 'Order แจ้งเบิก (คัน)', 'รวมยอดยกมา (คัน)', 'ส่งทัน D+1 (คัน)', '% สำเร็จ', 'เหตุผลที่ไม่สำเร็จ / จำนวนคัน', 'หมายเหตุ']];
+    shownTypes().forEach((t) => {
+      const rp = report(t);
+      rp.days.forEach((d) => out.push([t, d.date, dDay(d.date), d.ordered, d.carry, d.shipped, d.pct == null ? '' : (d.pct * 100).toFixed(1) + '%', d.reasons.map((x) => x.reason + (x.qty ? ' ' + x.qty : '')).join(', '), d.note]));
+      out.push([t, 'รวมช่วง', '', rp.sum.ordered, rp.sum.workload, rp.sum.shipped, rp.sum.pct == null ? '' : (rp.sum.pct * 100).toFixed(1) + '%', 'ค้าง ' + rp.sum.left + ' คัน', '']);
+    });
+    const csv = '﻿' + out.map((r) => r.map(cell).join(',')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = 'รายงานส่งออก_' + D.range.from + '_' + D.range.to + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
   });
 
-  // ================================================================ รายละเอียดใบสั่งขาย + ไทม์ไลน์
-  function openDetail(so) {
-    const o = groupOrders_(D.records.filter((r) => r.so === so))[0];
-    if (!o) { $('dDetail').close(); return; }
-    CUR_SO = so;
-    $('dtSub').textContent = o.channel + ' · แจ้งเบิก ' + dLong(o.orderDate);
-    $('dtTitle').innerHTML = esc(o.so) + ' ' + tag(o.status);
-    const target = shipTarget_(o);
-    const live = o.lines.filter((l) => l.status !== 'ยกเลิก');
-    const shipped = live.filter((l) => l.shipDate), done = live.filter((l) => l.status === 'ส่งสำเร็จ'), failed = live.filter((l) => l.status === 'ไม่สำเร็จ');
-    const lastDone = done.map((l) => l.doneDate).filter(Boolean).sort().pop();
-    const onTime = shipped.length && shipped.every((l) => l.shipDate <= shipTarget_(l));
-    const step = (cls, ic, t, sub) => '<div class="step ' + cls + '"><span class="c">' + icon(ic, 'sm') + '</span><b>' + t + '</b><span class="muted">' + sub + '</span></div>';
-    const qtyOf = (a) => n0(a.reduce((s, l) => s + (Number(l.qty) || 0), 0));
-    let html = '<div class="steps">' +
-      step('done', 'inbox', 'แจ้งเบิก', dShort(o.orderDate)) +
-      step(shipped.length ? 'done' : '', 'truck', 'ส่งออก', shipped.length ? dShort(o.shipDate) + (shipped.length < live.length ? ' (' + qtyOf(shipped) + '/' + qtyOf(live) + ' คัน)' : '') : 'กำหนด ' + dShort(target)) +
-      step(failed.length ? 'fail' : done.length === live.length && live.length ? 'done' : '', failed.length ? 'x-c' : 'check-c', failed.length ? 'ไม่สำเร็จ' : 'ถึงลูกค้า', failed.length ? qtyOf(failed) + ' คัน' : lastDone ? dShort(lastDone) : done.length ? 'สำเร็จ' : '–') +
-      '</div>' +
-      '<p style="text-align:center;margin:8px 0 0">' + (shipped.length ? (onTime ? '<span class="tag ok">' + icon('check') + 'ส่งทันกำหนด</span>' : '<span class="tag bad">' + icon('alert') + 'ส่งเกินกำหนด</span>')
-        : todayStr() > target ? '<span class="tag bad">' + icon('alert') + 'เกินกำหนดส่ง ' + dShort(target) + '</span>' : '<span class="tag info">' + icon('cal') + 'กำหนดส่ง ' + dShort(target) + '</span>') + '</p>';
-    html += '<div class="sec">' + icon('pin', 'sm') + 'ข้อมูลใบสั่งขาย</div><div class="facts">' +
-      [['ลูกค้า', o.customer], ['สถานที่ส่ง', o.shipTo || '–'], ['ช่องทาง', o.channel], ['ลูกค้านัดรับ', o.dueDate ? dLong(o.dueDate) : '–'], ['รวม', n0(o.qty) + ' คัน' + (o.amount ? ' · ' + n0(o.amount) + ' บาท' : '')]]
-        .map((x) => '<div><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>').join('') + '</div>';
-    html += '<div class="sec">' + icon('box', 'sm') + 'รายการสินค้า (' + o.lines.length + ')' + (D.can.saveRecord ? ' <span class="muted" style="font-weight:400">แตะเพื่อแก้ไขทีละรายการ</span>' : '') + '</div><div class="lines">' +
-      o.lines.map((l) => '<button type="button" class="lrow" data-line="' + esc(l.id) + '"><span class="m">' + esc(l.model) + '</span><span class="q num">' + n0(l.qty) + ' คัน</span>' +
-        '<span class="meta">' + tag(l.status) + '<span>' + esc(l.ptype) + '</span>' + (l.shipDate ? '<span>ส่ง ' + dShort(l.shipDate) + '</span>' : '') + (l.doneDate ? '<span>ถึง ' + dShort(l.doneDate) + '</span>' : '') +
-        (l.reason ? '<span>' + icon('alert', 'sm') + ' ' + esc(l.reason) + '</span>' : '') + (l.note ? '<span>' + esc(l.note) + '</span>' : '') + '</span></button>').join('') + '</div>';
-    html += '<div class="sec">' + icon('history', 'sm') + 'ประวัติการแก้ไข</div><div class="hist" id="dtHist"><div class="muted">กำลังโหลด…</div></div>';
-    $('dtBody').innerHTML = html;
-    if (!$('dDetail').open) $('dDetail').showModal();
-    api('getHistory', TOKEN, o.lines.map((l) => l.id)).then((h) => renderHistory(h, o)).catch((e) => { if (!onAuthError(e)) $('dtHist').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  // ================================================================ กรอกยอดรายวัน
+  function openDay(date) {
+    $('dayDate').value = date; $('dayDate').max = todayStr();
+    $('dayErr').textContent = '';
+    fillDay();
+    $('dDay').showModal();
+    const first = $('dayBlocks').querySelector('[name=ordered]'); if (first && !TOUCH) first.focus();
   }
-  // ประวัติ: เทียบค่ากับครั้งก่อนของรายการเดียวกัน แล้วแสดงเฉพาะช่องที่เปลี่ยน
-  function renderHistory(h, o) {
-    if (!$('dtHist')) return;
-    const model = {};
-    o.lines.forEach((l) => { model[l.id] = l.model; });
-    const prev = {};
-    const keys = ['shipDate', 'status', 'doneDate', 'reason', 'qty', 'dueDate', 'note'];
-    const rowsH = h.map((x) => {
-      const d = x.detail || {}, p = prev[x.id];
-      let chg = '';
-      if (x.action === 'เพิ่ม') chg = 'เพิ่มรายการ ' + n0(d.qty) + ' คัน · ' + esc(d.status || '');
-      else if (x.action === 'ลบ') chg = 'ลบรายการ';
-      else if (p) chg = keys.filter((k) => String(p[k] == null ? '' : p[k]) !== String(d[k] == null ? '' : d[k]))
-        .map((k) => esc(field(k).label) + ': ' + esc(k.match(/Date$/) ? dShort(p[k]) || '–' : p[k] || '–') + ' → <b>' + esc(k.match(/Date$/) ? dShort(d[k]) || '–' : d[k] || '–') + '</b>').join(' · ') || 'บันทึก (ไม่มีช่องสำคัญเปลี่ยน)';
-      else chg = 'แก้ไข · สถานะ ' + esc(d.status || '');
-      prev[x.id] = d;
-      return { at: x.at, html: '<div class="h"><span class="dt"></span><div><b>' + esc(x.user) + '</b> <span class="muted">' + esc(x.at) + '</span><br>' +
-        '<span class="muted">' + esc(model[x.id] || x.id) + '</span><div class="chg">' + chg + '</div></div></div>' };
-    });
-    $('dtHist').innerHTML = rowsH.length ? rowsH.reverse().map((x) => x.html).join('') : '<div class="muted">ยังไม่มีประวัติในระบบ</div>';
-  }
-  $('dtBody').addEventListener('click', (ev) => { const tr = ev.target.closest('[data-line]'); if (tr) openRec(D.records.filter((r) => r.id === tr.dataset.line)[0]); });
-  $('btnEditOrder').addEventListener('click', () => { const o = groupOrders_(D.records.filter((r) => r.so === CUR_SO))[0]; if (o) openOrder(o); });
-  $('btnShipOrder').addEventListener('click', () => {
-    const o = groupOrders_(D.records.filter((r) => r.so === CUR_SO))[0];
-    if (o) openBulk(o.lines.filter((l) => l.status !== 'ยกเลิก').map((l) => l.id), o.so);
-  });
-  $('dDetail').addEventListener('close', () => { CUR_SO = null; });
-
-  // ================================================================ ไทม์ไลน์รายวัน
-  let TL_JUMP = null;
-  function renderTimeline() {
-    const r = D.range, recs = rows().filter((x) => x.status !== 'ยกเลิก');
-    const kinds = [['', 'ทั้งหมด', 'history'], ['order', 'แจ้งเบิก', 'inbox'], ['ship', 'ส่งออก', 'truck'], ['done', 'ถึงลูกค้า', 'check-c'], ['fail', 'ไม่สำเร็จ', 'x-c']];
-    $('tlChips').innerHTML = kinds.map((k) => '<button class="chip' + (k[0] === TL_FILTER ? ' on' : '') + '" data-k="' + k[0] + '">' + icon(k[2], 'sm') + k[1] + '</button>').join('');
-    // เหตุการณ์: รวมตาม (วัน, ชนิด, SO)
-    const ev = {};
-    const push = (date, kind, x) => {
-      if (!date || date < r.from || date > r.to) return;
-      const key = date + '|' + kind + '|' + x.so;
-      const e = ev[key] || (ev[key] = { date: date, kind: kind, so: x.so, customer: x.customer, shipTo: x.shipTo, channel: x.channel, qty: 0, models: {}, reasons: {} });
-      e.qty += Number(x.qty) || 0; e.models[x.model] = 1; if (x.reason) e.reasons[x.reason] = 1;
-    };
-    recs.forEach((x) => {
-      push(x.orderDate, 'order', x);
-      push(x.shipDate, 'ship', x);
-      if (x.status === 'ส่งสำเร็จ') push(x.doneDate, 'done', x);
-      if (x.status === 'ไม่สำเร็จ') push(x.doneDate || x.shipDate, 'fail', x);
-    });
-    const byDay = {};
-    Object.keys(ev).forEach((k) => { const e = ev[k]; (byDay[e.date] = byDay[e.date] || []).push(e); });
-    const label = { order: 'แจ้งเบิก', ship: 'ส่งออก', done: 'ถึงลูกค้า', fail: 'ไม่สำเร็จ' };
-    const ic = { order: 'inbox', ship: 'truck', done: 'check-c', fail: 'x-c' };
-    const rank = { order: 0, ship: 1, done: 2, fail: 3 };
-    const dash = buildDashboard_(rows(), r.from, r.to, todayStr());
-    const backlog = {};
-    dash.days.forEach((d) => { backlog[d.date] = d.backlog; });
-    const days = Object.keys(byDay).sort().reverse();
-    const html = days.map((day) => {
-      const all = byDay[day];
-      const list = all.filter((e) => !TL_FILTER || e.kind === TL_FILTER).sort((a, b) => rank[a.kind] - rank[b.kind] || b.qty - a.qty);
-      if (!list.length) return '';
-      const sum = (k) => all.filter((e) => e.kind === k).reduce((a, e) => a + e.qty, 0);
-      const pill = (k, cls) => sum(k) ? '<span class="tag ' + cls + '">' + icon(ic[k]) + label[k] + ' ' + n0(sum(k)) + ' คัน</span>' : '';
-      return '<div class="tl-day" id="tl-' + day + '"><div class="tl-date"><b>' + dShort(day) + '</b><span class="muted">' + new Date(day + 'T00:00:00').toLocaleDateString('th-TH', { weekday: 'long' }) + '</span></div><div>' +
-        '<div class="tl-sum">' + pill('order', 'muted') + pill('ship', 'info') + pill('done', 'ok') + pill('fail', 'bad') + (backlog[day] != null ? '<span class="tag warn">' + icon('box') + 'ค้างสิ้นวัน ' + n0(backlog[day]) + ' คัน</span>' : '') + '</div>' +
-        '<div class="tl-ev">' + list.map((e) => '<button class="ev k-' + e.kind + '" data-so="' + esc(e.so) + '"><span class="ico">' + icon(ic[e.kind]) + '</span>' +
-          '<span class="tx"><b>' + esc(e.so) + '</b> · ' + label[e.kind] + ' <span class="muted">' + esc(e.customer) + (e.shipTo ? ' → ' + esc(e.shipTo) : '') + ' · ' + esc(Object.keys(e.models).join(', ')) +
-          (Object.keys(e.reasons).length ? ' · ' + esc(Object.keys(e.reasons).join(', ')) : '') + '</span></span><span class="q num">' + n0(e.qty) + ' คัน</span></button>').join('') + '</div></div></div>';
+  const recOf = (date, t) => D.records.filter((x) => x.date === date && x.ptype === t)[0] || null;
+  function fillDay() {
+    const date = $('dayDate').value;
+    $('dayTitle').textContent = date ? 'ยอดวันที่ ' + dDay(date) + ' ' + dLong(date) : 'บันทึกยอดรายวัน';
+    const types = shownTypes();
+    $('dayBlocks').innerHTML = types.map((t) => {
+      const r = recOf(date, t) || {};
+      const num = (k, lb) => '<label class="f"><span>' + lb + ' (คัน)</span><input name="' + k + '" type="number" min="0" step="1" inputmode="numeric" value="' + esc(r[k] == null ? '' : r[k]) + '"></label>';
+      return '<fieldset class="tblock" data-t="' + esc(t) + '" data-id="' + esc(r.id || '') + '"><legend>' + esc(D.app.types[t] || t) + (r.id ? ' <span class="tag info">มียอดแล้ว</span>' : '') + '</legend>' +
+        '<div class="grid2">' + num('ordered', 'Order แจ้งเบิก') + num('shipped', 'ส่งทัน D+1') + '</div>' +
+        '<div class="calc" data-calc></div>' +
+        '<div class="sec">' + icon('alert', 'sm') + 'เหตุผลที่ไม่สำเร็จ / จำนวนคัน</div><div class="rs" data-rs></div>' +
+        '<button type="button" class="btn sm" data-addrs>' + icon('plus', 'sm') + 'เพิ่มเหตุผล</button>' +
+        '<details class="opn-ed"' + (r.opening !== '' && r.opening != null ? ' open' : '') + '><summary>' + icon('chev', 'chev sm') + 'ปรับยอดยกมาตั้งต้น</summary>' +
+        '<label class="f"><span>ยอดยกมาตั้งต้น (คัน) · ใส่เมื่อเริ่มนับใหม่ เช่น วันแรกที่ใช้ระบบ เว้นว่าง = ต่อจากวันก่อน</span><input name="opening" type="number" min="0" step="1" inputmode="numeric" value="' + esc(r.opening == null ? '' : r.opening) + '"></label></details>' +
+        '<label class="f"><span>หมายเหตุ</span><textarea name="note" rows="2">' + esc(r.note || '') + '</textarea></label></fieldset>';
     }).join('');
-    $('timeline').innerHTML = html || '<div class="empty">' + icon('history') + '<br>ไม่มีเหตุการณ์ในช่วงนี้</div>';
-    if (TL_JUMP) {
-      const el = $('tl-' + TL_JUMP); TL_JUMP = null;
-      if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-      else toast('วันนั้นไม่มีเหตุการณ์ตามตัวกรอง');
-    }
-  }
-  $('tlChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-k]'); if (!b) return; TL_FILTER = b.dataset.k; renderTimeline(); });
-  $('timeline').addEventListener('click', (ev) => { const b = ev.target.closest('[data-so]'); if (b) openDetail(b.dataset.so); });
-
-  // ================================================================ ฟอร์ม
-  function inputHtml(f, v, extra) {
-    const attrs = 'name="' + esc(f.key) + '"' + (f.required ? ' required' : '') + (extra || '');
-    if (f.type === 'textarea') return '<textarea ' + attrs + '>' + esc(v) + '</textarea>';
-    if (f.type === 'select') return '<select ' + attrs + '>' + (f.required ? '' : '<option value="">— ไม่ระบุ —</option>') + f.options.map((o) => '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
-    const list = { customer: 'dlCustomer', model: 'dlModel', shipTo: 'dlShipTo' }[f.key];
-    return '<input ' + attrs + ' type="' + (f.type === 'number' ? 'number" step="any" min="0' : f.type) + '"' + (f.type === 'number' ? ' inputmode="decimal"' : '') + (list ? ' list="' + list + '" autocomplete="off"' : '') + ' value="' + esc(v) + '">';
-  }
-  const fieldBox = (f, v, extra, cls) => '<label class="f' + (cls ? ' ' + cls : '') + '"><span>' + esc(f.label) + (f.required ? ' *' : '') + (f.unit ? ' (' + esc(f.unit) + ')' : '') + '</span>' + inputHtml(f, v, extra) + '</label>';
-  function fillDatalists() {
-    const uniq = (k) => Array.from(new Set(D.records.map((r) => r[k]).filter(Boolean))).sort();
-    $('dlCustomer').innerHTML = uniq('customer').map((x) => '<option value="' + esc(x) + '">').join('');
-    $('dlModel').innerHTML = uniq('model').map((x) => '<option value="' + esc(x) + '">').join('');
-    $('dlShipTo').innerHTML = uniq('shipTo').map((x) => '<option value="' + esc(x) + '">').join('');
-  }
-
-  // ---------- เพิ่ม/แก้ใบสั่งขาย
-  function openOrder(o) {
-    ORDER_EDIT = o;
-    fillDatalists();
-    $('ordTitle').textContent = o ? 'แก้ไขใบสั่งขาย ' + o.so : 'เพิ่มใบสั่งขาย';
-    const head = D.app.fields.filter((f) => f.group === 'order');
-    $('ordHead').innerHTML = head.map((f) => fieldBox(f, o ? o[f.key] : f.key === 'orderDate' ? todayStr() : f.type === 'select' && f.required ? f.options[0] : '', o && f.key === 'so' ? ' readonly' : '')).join('');
-    $('ordLines').innerHTML = '';
-    (o ? o.lines : [null]).forEach((l) => addLine(l));
-    $('ordErr').textContent = '';
-    $('dOrder').showModal();
-    const first = $('ordHead').querySelector(o ? '[name=customer]' : '[name=so]'); if (first) first.focus();
-  }
-  function addLine(l) {
-    const box = document.createElement('div');
-    box.className = 'line-ed'; box.dataset.id = l ? l.id : '';
-    const lf = ['ptype', 'model', 'qty', 'amount'].map(field);
-    box.innerHTML = fieldBox(lf[0], l ? l.ptype : lf[0].options[0]) + fieldBox(lf[1], l ? l.model : '', '', 'wide') + fieldBox(lf[2], l ? l.qty : '') + fieldBox(lf[3], l ? l.amount : '') +
-      '<button type="button" class="btn icon ghost" data-rm aria-label="ลบบรรทัด"' + (l ? ' hidden' : '') + '>' + icon('trash') + '</button>';
-    $('ordLines').appendChild(box);
-  }
-  $('btnAddLine').addEventListener('click', () => { addLine(null); const ls = $('ordLines').querySelectorAll('.line-ed'); ls[ls.length - 1].querySelector('[name=model]').focus(); });
-  $('ordLines').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-rm]'); if (!b) return;
-    if ($('ordLines').children.length > 1) b.closest('.line-ed').remove();
-  });
-  $('fOrder').addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const head = {};
-    D.app.fields.filter((f) => f.group === 'order').forEach((f) => { head[f.key] = $('ordHead').querySelector('[name="' + f.key + '"]').value; });
-    if (!ORDER_EDIT && D.records.some((r) => r.so.toUpperCase() === head.so.trim().toUpperCase())) {
-      if (!confirm('มีเลขที่ ' + head.so + ' ในช่วงที่แสดงแล้ว ต้องการเพิ่มบรรทัดเข้าใบเดิมหรือไม่?')) return;
-    }
-    const inputs = Array.from($('ordLines').querySelectorAll('.line-ed')).map((box) => {
-      const old = box.dataset.id ? D.records.filter((r) => r.id === box.dataset.id)[0] : null;
-      const x = Object.assign({}, old || { status: 'รอส่ง' }, head);
-      ['ptype', 'model', 'qty', 'amount'].forEach((k) => { x[k] = box.querySelector('[name="' + k + '"]').value; });
-      if (old) x.id = old.id;
-      return x;
+    $('dayBlocks').querySelectorAll('.tblock').forEach((b) => {
+      const r = recOf(date, b.dataset.t);
+      parseReasons_(r ? r.reasons : '').forEach((x) => addReason(b, x));
+      calcBlock(b);
     });
-    busy($('btnSaveOrder'), true); $('ordErr').textContent = '';
-    api('saveRecords', TOKEN, inputs, OPTS())
-      .then((d) => { $('dOrder').close(); setData(d); toast(ORDER_EDIT ? 'บันทึกการแก้ไขแล้ว' : 'เพิ่มใบสั่งขาย ' + head.so.toUpperCase() + ' แล้ว'); if (!ORDER_EDIT) openDetail(head.so.trim().toUpperCase()); })
-      .catch((e) => { if (!onAuthError(e)) $('ordErr').textContent = e.message; })
-      .finally(() => busy($('btnSaveOrder'), false));
-  });
-
-  // ---------- อัปเดตการส่งหลายรายการ
-  function openBulk(ids, what) {
-    if (!ids.length) { toast('ไม่มีรายการที่อัปเดตได้'); return; }
-    BULK_IDS = ids;
-    const f = $('fBulk'); f.reset();
-    f.status.innerHTML = '<option value="">— ไม่เปลี่ยน —</option>' + field('status').options.map((o) => '<option>' + esc(o) + '</option>').join('');
-    f.reason.innerHTML = '<option value="">— ไม่เปลี่ยน —</option>' + field('reason').options.map((o) => '<option>' + esc(o) + '</option>').join('');
-    $('bulkSub').textContent = what + ' · ' + ids.length + ' รายการ';
-    $('bulkErr').textContent = '';
-    $('dBulk').showModal();
+    const ex = types.map((t) => recOf(date, t)).filter(Boolean);
+    $('btnDayDel').hidden = !ex.length || !D.can.deleteRecord;
+    $('dayMeta').innerHTML = ex.map((r) => '<p class="muted">' + esc(r.ptype) + ' · บันทึกโดย ' + esc(r.createdBy) + ' ' + esc(r.createdAt) + (r.updatedBy ? ' · แก้ไขล่าสุด ' + esc(r.updatedBy) + ' ' + esc(r.updatedAt) : '') + '</p>').join('') +
+      (date > D.range.to ? '<p class="muted">วันนี้อยู่นอกช่วงที่เลือก ระบบตรวจยอดเดิมและคำนวณยอดยกมาตอนบันทึก</p>' : '');
   }
-  $('fBulk').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-preset]'); if (!b) return;
-    const f = $('fBulk'), t = todayStr();
-    if (b.dataset.preset === 'ship') { f.shipDate.value = t; f.status.value = 'ระหว่างขนส่ง'; f.doneDate.value = ''; }
-    else { f.status.value = 'ส่งสำเร็จ'; f.doneDate.value = t; }
+  function addReason(b, x) {
+    const row = document.createElement('div');
+    row.className = 'rs-row';
+    row.innerHTML = '<select name="reason" aria-label="เหตุผล">' + D.app.reasons.map((o) => '<option' + (x && x.reason === o ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>' +
+      '<input name="rqty" type="number" min="1" step="1" inputmode="numeric" placeholder="คัน" aria-label="จำนวนคัน" value="' + esc(x && x.qty !== '' ? x.qty : '') + '">' +
+      '<button type="button" class="btn icon ghost" data-rmrs aria-label="ลบเหตุผล">' + icon('trash') + '</button>';
+    b.querySelector('[data-rs]').appendChild(row);
+  }
+  function blockVals(b) {
+    const g = (k) => b.querySelector('[name="' + k + '"]').value.trim();
+    const reasons = Array.from(b.querySelectorAll('.rs-row')).map((r) => r.querySelector('[name=reason]').value + (r.querySelector('[name=rqty]').value ? '=' + r.querySelector('[name=rqty]').value : '')).join('; ');
+    return { ordered: g('ordered'), shipped: g('shipped'), opening: g('opening'), reasons: reasons, note: g('note') };
+  }
+  // คำนวณรวมยอดยกมา / % สำเร็จของวันนั้นทันทีที่พิมพ์ (สูตรเดียวกับรายงาน)
+  function calcBlock(b) {
+    const date = $('dayDate').value, box = b.querySelector('[data-calc]');
+    if (!date || date > D.range.to) { box.innerHTML = ''; return; }
+    const v = blockVals(b), t = b.dataset.t;
+    const list = D.records.filter((x) => x.ptype === t && x.date !== date).concat([Object.assign({ date: date, ptype: t }, v)]);
+    const d = dailyReport_(list, date, date, date).days[0];
+    const over = d.shipped != null && d.shipped > d.carry;
+    box.innerHTML = '<span>ยกมาจากวันก่อน <b class="num">' + n0(d.carry - (d.ordered || 0)) + '</b></span><span>รวมยอดยกมา <b class="num">' + n0(d.carry) + '</b> คัน</span>' +
+      '<span>% สำเร็จ <b class="num">' + (d.pct == null ? '–' : pct(d.pct)) + '</b></span><span>ค้างยกไป <b class="num">' + n0(d.left) + '</b> คัน</span>' +
+      (over ? '<span class="warnline">' + icon('alert', 'sm') + 'ส่งทันมากกว่ารวมยอดยกมา ตรวจตัวเลขอีกครั้ง</span>' : '');
+  }
+  $('dayDate').addEventListener('change', () => { if ($('dayDate').value) fillDay(); });
+  $('dayBlocks').addEventListener('input', (ev) => { const b = ev.target.closest('.tblock'); if (b) calcBlock(b); });
+  $('dayBlocks').addEventListener('click', (ev) => {
+    const add = ev.target.closest('[data-addrs]'), rm = ev.target.closest('[data-rmrs]');
+    if (add) { const b = add.closest('.tblock'); addReason(b, null); b.querySelector('.rs-row:last-child select').focus(); }
+    if (rm) rm.closest('.rs-row').remove();
   });
-  $('fBulk').addEventListener('submit', (ev) => {
+  $('fDay').addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const f = ev.target, patch = {};
-    ['shipDate', 'status', 'doneDate', 'reason', 'note'].forEach((k) => { if (f[k].value.trim()) patch[k] = f[k].value.trim(); });
-    if (!Object.keys(patch).length) { $('bulkErr').textContent = 'ยังไม่ได้กรอกข้อมูลที่จะเปลี่ยน'; return; }
-    busy($('btnSaveBulk'), true); $('bulkErr').textContent = '';
-    api('bulkUpdate', TOKEN, BULK_IDS, patch, OPTS())
-      .then((d) => { $('dBulk').close(); SEL.clear(); setData(d); toast('อัปเดต ' + BULK_IDS.length + ' รายการแล้ว'); })
-      .catch((e) => { if (!onAuthError(e)) $('bulkErr').textContent = e.message; })
-      .finally(() => busy($('btnSaveBulk'), false));
+    const date = $('dayDate').value;
+    if (!date) { $('dayErr').textContent = 'กรุณาเลือกวันที่'; return; }
+    const saves = [], dels = [];
+    $('dayBlocks').querySelectorAll('.tblock').forEach((b) => {
+      const v = blockVals(b), id = b.dataset.id;
+      const empty = !v.ordered && !v.shipped && !v.opening && !v.reasons && !v.note;
+      if (empty) { if (id) dels.push(id); return; }
+      const old = id ? D.records.filter((x) => x.id === id)[0] : null;
+      const same = old && ['ordered', 'shipped', 'opening', 'note'].every((k) => String(old[k] == null ? '' : old[k]) === v[k]) &&
+        JSON.stringify(parseReasons_(old.reasons)) === JSON.stringify(parseReasons_(v.reasons).map((x) => ({ reason: x.reason, qty: x.qty })));
+      if (same) return;   // ไม่ได้แก้ → ไม่บันทึกซ้ำ
+      saves.push(Object.assign({ date: date, ptype: b.dataset.t }, v, id ? { id: id } : {}));
+    });
+    if (!saves.length && !dels.length) {
+      if ($('dayBlocks').querySelector('.tblock[data-id]:not([data-id=""])')) { $('dDay').close(); toast('ไม่มีการเปลี่ยนแปลง'); } else $('dayErr').textContent = 'ยังไม่ได้กรอกยอด';
+      return;
+    }
+    if (dels.length && !D.can.deleteRecord) { $('dayErr').textContent = 'ล้างยอดเดิมทั้งหมดไม่ได้ (ไม่มีสิทธิ์ลบ) ใส่ 0 แทน'; return; }
+    busy($('btnDaySave'), true); $('dayErr').textContent = '';
+    let p = saves.length ? api('saveRecords', TOKEN, saves, OPTS()) : Promise.resolve(null);
+    dels.forEach((id) => { p = p.then(() => api('deleteRecord', TOKEN, id, OPTS())); });
+    p.then((d) => { $('dDay').close(); setData(d); toast('บันทึกยอดวันที่ ' + dShort(date) + ' แล้ว'); })
+      .catch((e) => { if (!onAuthError(e)) $('dayErr').textContent = e.message; })
+      .finally(() => busy($('btnDaySave'), false));
+  });
+  $('btnDayDel').addEventListener('click', () => {
+    const date = $('dayDate').value, ex = shownTypes().map((t) => recOf(date, t)).filter(Boolean);
+    if (!ex.length || !confirm('ลบยอด ' + ex.map((r) => r.ptype).join(' และ ') + ' ของวันที่ ' + dLong(date) + ' ?\nลบแล้วกู้คืนจากหน้าเว็บไม่ได้ (ดูค่าเดิมได้ที่หน้าประวัติ)')) return;
+    busy($('btnDayDel'), true);
+    let p = Promise.resolve(null);
+    ex.forEach((r) => { p = p.then(() => api('deleteRecord', TOKEN, r.id, OPTS())); });
+    p.then((d) => { $('dDay').close(); setData(d); toast('ลบยอดแล้ว'); })
+      .catch((e) => { if (!onAuthError(e)) $('dayErr').textContent = e.message; })
+      .finally(() => busy($('btnDayDel'), false));
   });
 
-  // สถานะตามวันที่ (ฝั่งเซิร์ฟเวอร์ทำซ้ำใน beforeSave_): ใส่วันที่ส่งออก → ระหว่างขนส่ง · ใส่วันที่ถึงลูกค้า → ส่งสำเร็จ
-  function autoStatus(ev) {
-    const f = ev.currentTarget, s = f.status;
-    if (!s || !ev.target || (ev.target.name !== 'shipDate' && ev.target.name !== 'doneDate')) return;
-    if (f.doneDate && f.doneDate.value && (s.value === 'รอส่ง' || s.value === 'ระหว่างขนส่ง' || s.value === '')) s.value = 'ส่งสำเร็จ';
-    else if (f.shipDate && f.shipDate.value && s.value === 'รอส่ง') s.value = 'ระหว่างขนส่ง';
+  // ================================================================ ประวัติการบันทึก (จากชีต LOG)
+  function loadHistory() {
+    const r = D.range;
+    const recs = D.records.filter((x) => x.date >= r.from && x.date <= r.to && shownTypes().indexOf(x.ptype) >= 0).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 200);
+    if (!recs.length) { $('history').innerHTML = '<div class="empty">' + icon('history') + '<br>ยังไม่มียอดในช่วงนี้</div>'; return; }
+    $('history').innerHTML = '<div class="muted">กำลังโหลด…</div>';
+    api('getHistory', TOKEN, recs.map((x) => x.id)).then(renderHistory).catch((e) => { if (!onAuthError(e)) $('history').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   }
-  $('fRec').addEventListener('change', autoStatus);
-  $('fBulk').addEventListener('change', autoStatus);
-
-  // ---------- แก้ไขรายการเดียว (สร้างจาก APP.FIELDS)
-  function openRec(rec) {
-    EDIT = rec;
-    fillDatalists();
-    const ro = !D.can.saveRecord;
-    $('recTitle').textContent = (ro ? '' : 'แก้ไขรายการ ') + rec.so + ' · ' + rec.model;
-    $('recFields').innerHTML = D.app.fields.map((f) => fieldBox(f, rec[f.key], ro ? ' disabled' : '', f.type === 'textarea' ? '' : '')).join('');
-    $('recFields').querySelectorAll('textarea').forEach((t) => { t.closest('label').style.gridColumn = '1/-1'; });
-    $('recMeta').innerHTML = '<p class="muted">เลขที่ภายใน ' + esc(rec.id) + ' · สร้างโดย ' + esc(rec.createdBy) + ' ' + esc(rec.createdAt) + (rec.updatedBy ? ' · แก้ไขล่าสุด ' + esc(rec.updatedBy) + ' ' + esc(rec.updatedAt) : '') + '</p>';
-    $('recErr').textContent = '';
-    $('btnSave').hidden = ro;
-    $('btnDel').hidden = !D.can.deleteRecord;
-    $('dRec').showModal();
+  function renderHistory(h) {
+    const keys = ['ordered', 'shipped', 'opening', 'reasons', 'note'];
+    const show = (k, v) => (v === '' || v == null ? '–' : esc(v));
+    const prev = {};
+    const items = h.map((x) => {
+      const d = x.detail || {}, p = prev[x.id];
+      let chg;
+      if (x.action === 'เพิ่ม') chg = keys.filter((k) => d[k] !== '' && d[k] != null).map((k) => esc(field(k).label) + ' <b>' + show(k, d[k]) + '</b>').join(' · ');
+      else if (x.action === 'ลบ') chg = 'ลบยอดของวันนี้';
+      else if (p) chg = keys.filter((k) => String(p[k] == null ? '' : p[k]) !== String(d[k] == null ? '' : d[k])).map((k) => esc(field(k).label) + ': ' + show(k, p[k]) + ' → <b>' + show(k, d[k]) + '</b>').join(' · ') || 'บันทึกซ้ำ (ตัวเลขไม่เปลี่ยน)';
+      else chg = keys.filter((k) => d[k] !== '' && d[k] != null).map((k) => esc(field(k).label) + ' <b>' + show(k, d[k]) + '</b>').join(' · ');
+      prev[x.id] = d;
+      return { at: x.at, html: '<div class="ev-h"><span class="ico">' + icon(x.action === 'เพิ่ม' ? 'plus' : x.action === 'ลบ' ? 'trash' : 'edit') + '</span><div><b>' + esc(x.user) + '</b> ' + esc(x.action) +
+        ' ยอด <b>' + esc(d.ptype || '') + '</b> ของวันที่ ' + esc(dShort(d.date)) + ' <span class="muted">' + esc(x.at.slice(11, 16)) + ' น.</span><div class="chg">' + chg + '</div></div></div>' };
+    }).reverse();
+    const byDay = {};
+    items.forEach((x) => { const k = x.at.slice(0, 10); (byDay[k] = byDay[k] || []).push(x.html); });
+    $('history').innerHTML = Object.keys(byDay).sort().reverse().map((k) => '<div class="tl-day"><div class="tl-date"><b>' + dShort(k) + '</b><span class="muted">' + new Date(k + 'T00:00:00').toLocaleDateString('th-TH', { weekday: 'long' }) + '</span></div><div class="hist2">' + byDay[k].join('') + '</div></div>').join('') ||
+      '<div class="empty">' + icon('history') + '<br>ยังไม่มีประวัติในระบบ</div>';
   }
-  $('fRec').addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const f = ev.target, data = { id: EDIT.id };
-    D.app.fields.forEach((fd) => { data[fd.key] = f.elements[fd.key].value; });
-    busy($('btnSave'), true); $('recErr').textContent = '';
-    api('saveRecord', TOKEN, data, OPTS())
-      .then((d) => { $('dRec').close(); setData(d); toast('บันทึกแล้ว'); })
-      .catch((e) => { if (!onAuthError(e)) $('recErr').textContent = e.message; })
-      .finally(() => busy($('btnSave'), false));
-  });
-  $('btnDel').addEventListener('click', () => {
-    if (!EDIT || !confirm('ลบรายการ ' + EDIT.so + ' · ' + EDIT.model + ' ?\nลบแล้วกู้คืนจากหน้าเว็บไม่ได้ (ถ้าแค่ไม่ส่งแล้ว ให้เปลี่ยนสถานะเป็น "ยกเลิก" แทน)')) return;
-    busy($('btnDel'), true);
-    api('deleteRecord', TOKEN, EDIT.id, OPTS())
-      .then((d) => { $('dRec').close(); setData(d); toast('ลบแล้ว'); })
-      .catch((e) => { if (!onAuthError(e)) $('recErr').textContent = e.message; })
-      .finally(() => busy($('btnDel'), false));
-  });
 
   // ================================================================ ผู้ใช้ (admin)
   let USERS = [];
@@ -948,8 +732,6 @@ window.API_URL = window.API_URL || '';
   $('miRefresh').addEventListener('click', () => load().then(() => toast('โหลดข้อมูลใหม่แล้ว')));
   $('miLogout').addEventListener('click', () => signOut(false));
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
-  // คลิกพื้นหลังของ drawer = ปิด
-  $('dDetail').addEventListener('click', (ev) => { if (ev.target === $('dDetail')) $('dDetail').close(); });
 
   if (TOKEN) load(); else showLogin();
 })();

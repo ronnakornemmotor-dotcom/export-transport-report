@@ -14,127 +14,88 @@ const fresh = () => { const g = loadGas(CODE); g.run('setup()'); return g; };
 const throwsThai = (fn, re) => assert.throws(fn, (e) => re.test(e.message));
 
 // ตัวช่วยสร้าง record ที่ถูกต้อง แล้วแก้เฉพาะช่องที่ต้องการ
-const REC = { so: 'SO-1', orderDate: '2026-12-01', channel: 'Dealer', customer: 'ลูกค้า ก', shipTo: '', dueDate: '', ptype: 'จักรยานไฟฟ้า', model: 'X3', qty: 2, amount: '', shipDate: '', status: 'รอส่ง', doneDate: '', reason: '', note: '' };
+const REC = { date: '2026-12-01', ptype: 'E-Bike', ordered: 10, shipped: 4, opening: '', reasons: '', note: '' };
 const rec = (o) => JSON.stringify(Object.assign({}, REC, o || {}));
-const OPT = JSON.stringify({ from: '2026-11-01', to: '2026-12-31' });
+const OPT = JSON.stringify({ from: '2026-12-01', to: '2026-12-31' });
 
 // ---------------------------------------------------------------- pure logic
 const { run } = loadGas(CODE);
 
 t('validateRecord_ ตรวจช่องบังคับ ตัวเลข วันที่ ตัวเลือก', () => {
-  const ok = run(`validateRecord_(${rec({ customer: ' ร้าน ก ', qty: '1,200' })})`);
-  assert.strictEqual(ok.customer, 'ร้าน ก');
-  assert.strictEqual(ok.qty, 1200);
-  throwsThai(() => run(`validateRecord_(${rec({ so: '' })})`), /กรุณากรอก เลขที่ SO/);
-  throwsThai(() => run(`validateRecord_(${rec({ orderDate: '9/12/2026' })})`), /วันที่/);
-  throwsThai(() => run(`validateRecord_(${rec({ qty: 'abc' })})`), /ตัวเลข/);
-  throwsThai(() => run(`validateRecord_(${rec({ status: 'มั่ว' })})`), /เลือกจากรายการ/);
-  assert.strictEqual(run(`validateRecord_(${rec({ reason: '' })})`).reason, '', 'select ที่ไม่บังคับเว้นว่างได้');
+  const ok = run(`validateRecord_(${rec({ ordered: '1,200', note: ' x ' })})`);
+  assert.strictEqual(ok.ordered, 1200);
+  assert.strictEqual(ok.note, 'x');
+  assert.strictEqual(run(`validateRecord_(${rec({ shipped: '' })})`).shipped, '');
+  throwsThai(() => run(`validateRecord_(${rec({ date: '' })})`), /กรุณากรอก วันที่แจ้งเบิก/);
+  throwsThai(() => run(`validateRecord_(${rec({ date: '1/12/2026' })})`), /วันที่/);
+  throwsThai(() => run(`validateRecord_(${rec({ ordered: 'abc' })})`), /ตัวเลข/);
+  throwsThai(() => run(`validateRecord_(${rec({ ptype: 'รถบรรทุก' })})`), /เลือกจากรายการ/);
 });
 
-t('beforeSave_ กติกาวันที่/สถานะ', () => {
-  const chk = (o) => run(`(function(){ const r = validateRecord_(${rec(o)}); beforeSave_(r, { records: [] }); return r; })()`);
-  assert.strictEqual(chk({ so: 'so-9' }).so, 'SO-9', 'เลข SO เป็นตัวพิมพ์ใหญ่');
-  throwsThai(() => chk({ shipDate: '2026-11-30', status: 'ระหว่างขนส่ง' }), /ไม่ก่อนวันที่แจ้งเบิก/);
-  throwsThai(() => chk({ status: 'ส่งสำเร็จ' }), /ต้องใส่วันที่ส่งออก/);
-  throwsThai(() => chk({ shipDate: '2026-12-02', status: 'ไม่สำเร็จ' }), /ต้องเลือกเหตุผล/);
-  throwsThai(() => chk({ shipDate: '2026-12-03', status: 'ส่งสำเร็จ', doneDate: '2026-12-02' }), /ถึงลูกค้าต้องไม่ก่อน/);
-  throwsThai(() => chk({ shipDate: '2026-12-03', status: 'ไม่สำเร็จ', reason: 'สินค้าหมด', doneDate: '2026-12-04' }), /เฉพาะสถานะ "ส่งสำเร็จ"/);
-  // สถานะอัตโนมัติจากวันที่
-  assert.strictEqual(chk({ shipDate: '2026-12-02', status: 'รอส่ง' }).status, 'ระหว่างขนส่ง');
-  assert.strictEqual(chk({ shipDate: '2026-12-02', status: 'รอส่ง', doneDate: '2026-12-03' }).status, 'ส่งสำเร็จ');
-  assert.strictEqual(chk({ shipDate: '2026-12-02', status: 'ระหว่างขนส่ง', doneDate: '2026-12-03' }).status, 'ส่งสำเร็จ');
-  assert.strictEqual(chk({ status: 'รอส่ง' }).status, 'รอส่ง');
-  assert.strictEqual(chk({ shipDate: '2026-12-02', status: 'ยกเลิก' }).status, 'ยกเลิก');
-  throwsThai(() => chk({ dueDate: '2026-11-30' }), /นัดรับต้องไม่ก่อน/);
-  throwsThai(() => chk({ qty: 0 }), /มากกว่า 0/);
-  chk({ shipDate: '2026-12-02', status: 'ส่งสำเร็จ', doneDate: '2026-12-03' });
+t('beforeSave_ ตัวเลข เหตุผล และ 1 วันมีได้แถวเดียวต่อประเภท', () => {
+  const chk = (o, ctx) => { const r = run(`validateRecord_(${rec(o)})`); run('beforeSave_')(r, ctx || { records: [] }); return r; };
+  throwsThai(() => chk({ ordered: -1 }), /จำนวนเต็มไม่ติดลบ/);
+  throwsThai(() => chk({ shipped: 2.5 }), /จำนวนเต็มไม่ติดลบ/);
+  throwsThai(() => chk({ ordered: '', shipped: '' }), /ยังไม่ได้กรอก/);
+  assert.strictEqual(chk({ ordered: '', shipped: '', opening: 52 }).opening, 52);
+  assert.strictEqual(chk({ reasons: ' สินค้าหมด = 8 ;ลูกค้าระบุวันรับ; ' }).reasons, 'สินค้าหมด=8; ลูกค้าระบุวันรับ');
+  throwsThai(() => chk({ reasons: 'มั่ว=1' }), /ไม่อยู่ในรายการ/);
+  throwsThai(() => chk({ reasons: 'สินค้าหมด=0' }), /มากกว่า 0/);
+  const others = [{ id: 'D1', date: '2026-12-01', ptype: 'E-Bike' }];
+  throwsThai(() => chk({}, { records: others }), /แก้ไขแถวเดิม/);
+  chk({}, { records: others, id: 'D1' });
+  chk({ ptype: 'E-Motor' }, { records: others });
 });
 
-t('% สำเร็จแบบรายงานเดิม = ส่งในช่วง ÷ (ยกมา + แจ้งใหม่) · รวมยอดยกมารายวัน', () => {
-  const R = [
-    { so: 'A', orderDate: '2026-11-29', ptype: 'จักรยานไฟฟ้า', qty: 5, shipDate: '2026-12-02', status: 'ระหว่างขนส่ง' }, // ยกมา 5 ส่งช้า
-    { so: 'B', orderDate: '2026-12-01', ptype: 'จักรยานไฟฟ้า', qty: 10, shipDate: '2026-12-01', status: 'ระหว่างขนส่ง' },
-    { so: 'C', orderDate: '2026-12-01', ptype: 'จักรยานไฟฟ้า', qty: 4, shipDate: '', status: 'รอส่ง', reason: 'สินค้าหมด' },
-    { so: 'D', orderDate: '2026-11-20', ptype: 'จักรยานไฟฟ้า', qty: 7, shipDate: '2026-11-21', status: 'ส่งสำเร็จ' }, // ส่งก่อนช่วง ไม่นับ
-    { so: 'E', orderDate: '2026-12-02', ptype: 'จักรยานไฟฟ้า', qty: 3, shipDate: '', status: 'ยกเลิก' },
-  ];
-  const d = run('buildDashboard_')(R, '2026-12-01', '2026-12-03', '2026-12-03');
-  assert.strictEqual(d.kpi.opening, 5);
-  assert.strictEqual(d.kpi.ordered, 14);
-  assert.strictEqual(d.kpi.shippedInRange, 15);
-  assert.strictEqual(d.kpi.workload, 19);
-  assert.ok(Math.abs(d.kpi.clearPct - 15 / 19) < 1e-9);
-  // 1 ธ.ค.: ยกมา 5 + แจ้ง 14 = 19 ส่ง 10 · 2 ธ.ค.: 19-10 = 9 ส่ง 5 · 3 ธ.ค.: 4 ส่ง 0
-  assert.deepStrictEqual(d.days.map((x) => x.carry).join(), '19,9,4');
-  assert.deepStrictEqual(d.days.map((x) => x.shipped).join(), '10,5,0');
-  assert.ok(Math.abs(d.days[0].clearPct - 10 / 19) < 1e-9);
-  // เลยกำหนด (D+1 = 2 ธ.ค.) ณ สิ้นวัน 3 ธ.ค. ยังไม่ส่ง → สินค้าหมด 4
-  assert.strictEqual(d.days[2].lateReasons['สินค้าหมด'], 4);
-  assert.strictEqual(d.days[1].lateReasons['สินค้าหมด'], undefined);
-  // สูตรรายวันต่อกันได้เหมือน Excel: carry(วันนี้) = carry(เมื่อวาน) - ส่ง(เมื่อวาน) + แจ้ง(วันนี้)
-  for (let i = 1; i < d.days.length; i++) assert.strictEqual(d.days[i].carry, d.days[i - 1].carry - d.days[i - 1].shipped + d.days[i].ordered);
+t('parseReasons_ อ่านเหตุผลและจำนวนคัน', () => {
+  const r = run(`parseReasons_('สินค้าหมด=8; ลูกค้าระบุวันรับ\\nรถขนส่งไม่พอ: 3')`);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r)), [{ reason: 'สินค้าหมด', qty: 8 }, { reason: 'ลูกค้าระบุวันรับ', qty: '' }, { reason: 'รถขนส่งไม่พอ', qty: 3 }]);
+  assert.strictEqual(run(`parseReasons_('')`).length, 0);
 });
 
-t('shipTarget_ = วันนัดรับ หรือ D+1 · inRange_ รวมยอดยกมา', () => {
-  assert.strictEqual(run(`shipTarget_({ orderDate: '2026-12-31' })`), '2027-01-01');
-  assert.strictEqual(run(`shipTarget_({ orderDate: '2026-12-01', dueDate: '2026-12-05' })`), '2026-12-05');
-  assert.strictEqual(run(`addDays_('2026-03-01', -1)`), '2026-02-28');
-  const inR = (o) => run(`inRange_(${JSON.stringify(o)}, '2026-12-01', '2026-12-31')`);
-  assert.strictEqual(inR({ orderDate: '2026-12-05' }), true);
-  assert.strictEqual(inR({ orderDate: '2026-11-20', shipDate: '' }), true, 'แจ้งก่อนช่วงแต่ยังไม่ส่ง');
-  assert.strictEqual(inR({ orderDate: '2026-11-20', shipDate: '2026-12-02' }), true, 'แจ้งก่อนช่วง ส่งในช่วง');
-  assert.strictEqual(inR({ orderDate: '2026-11-20', shipDate: '2026-11-25' }), false);
-  assert.strictEqual(inR({ orderDate: '2027-01-02' }), false);
+// ยอด ธ.ค.69 จากชีต "Sheet1 (เป้)" (ตัวเลขยอดรวม ไม่มีข้อมูลลูกค้า)
+const DEC = {
+  'E-Bike': { '02': [74, 13], '03': [36], '04': [88, 75], '05': [, 20], '06': [, 24], '08': [48], '09': [152, 79], '10': [73, 86], '11': [50, 62], '12': [, 42], '13': [, 38] },
+  'E-Motor': { '01': [, , 52], '02': [1, 20], '03': [, 19], '08': [6], '09': [38, 25], '10': [, 9], '11': [15], '12': [, 6, , 'ลูกค้าระบุวันรับ'], '14': [, 25, , 'ลูกค้าระบุวันรับ'] },
+};
+const decRows = (t) => Object.keys(DEC[t]).map((d) => { const v = DEC[t][d]; return { id: t + d, date: '2026-12-' + d, ptype: t, ordered: v[0] == null ? '' : v[0], shipped: v[1] == null ? '' : v[1], opening: v[2] == null ? '' : v[2], reasons: v[3] || '' }; });
+
+t('dailyReport_ ตรงกับสูตร Excel ทุกวัน (รวมยอดยกมา, % สำเร็จ, รวมเดือน)', () => {
+  const b = run('dailyReport_')(decRows('E-Bike'), '2026-12-01', '2026-12-31', '2026-12-14');
+  assert.strictEqual(b.days.map((d) => d.carry).join(), '0,74,97,185,110,90,66,114,266,260,224,162,120,82');
+  assert.strictEqual(b.days.length, 14, 'แสดงถึงวันนี้');
+  assert.ok(Math.abs(b.days[1].pct - 13 / 74) < 1e-9);
+  assert.strictEqual(b.days[2].pct, null, 'ไม่ได้กรอกส่งทัน = ว่าง');
+  assert.deepStrictEqual([b.sum.opening, b.sum.ordered, b.sum.workload, b.sum.shipped, b.sum.left], [0, 521, 521, 439, 82]);
+  assert.ok(Math.abs(b.sum.pct - 439 / 521) < 1e-9);
+  const m = run('dailyReport_')(decRows('E-Motor'), '2026-12-01', '2026-12-31', '2026-12-14');
+  assert.strictEqual(m.days.map((d) => d.carry).join(), '52,53,33,14,14,14,14,20,58,33,39,39,33,33');
+  assert.deepStrictEqual([m.sum.opening, m.sum.ordered, m.sum.workload, m.sum.shipped, m.sum.left], [52, 60, 112, 104, 8]);
+  assert.strictEqual(m.sum.reasons['ลูกค้าระบุวันรับ'], 0);
+  for (let i = 1; i < m.days.length; i++) if (m.days[i].opening == null) assert.strictEqual(m.days[i].carry, m.days[i - 1].carry - (m.days[i - 1].shipped || 0) + (m.days[i].ordered || 0));
 });
 
-t('buildDashboard_ KPI ส่งทันกำหนด ยอดค้าง และรายวัน', () => {
-  const recs = [
-    { so: 'A', orderDate: '2026-12-01', qty: 10, ptype: 'จักรยานไฟฟ้า', channel: 'HP', model: 'X3', shipDate: '2026-12-02', status: 'ส่งสำเร็จ' },
-    { so: 'B', orderDate: '2026-12-01', qty: 5, ptype: 'มอไซค์ไฟฟ้า', channel: 'Dealer', model: 'LEGEND', shipDate: '2026-12-04', status: 'ระหว่างขนส่ง', reason: 'สินค้าหมด' },
-    { so: 'C', orderDate: '2026-12-02', qty: 4, ptype: 'จักรยานไฟฟ้า', channel: 'HP', model: 'X3', dueDate: '2026-12-06', shipDate: '2026-12-06', status: 'ส่งสำเร็จ' },
-    { so: 'D', orderDate: '2026-12-03', qty: 3, ptype: 'จักรยานไฟฟ้า', channel: 'สยามชัย', model: 'Jenny', shipDate: '', status: 'รอส่ง' },
-    { so: 'E', orderDate: '2026-11-28', qty: 2, ptype: 'จักรยานไฟฟ้า', channel: 'HP', model: 'Jenny', shipDate: '', status: 'รอส่ง' },
-    { so: 'F', orderDate: '2026-12-03', qty: 9, ptype: 'จักรยานไฟฟ้า', channel: 'HP', model: 'X3', shipDate: '', status: 'ยกเลิก' },
-  ];
-  const d = run(`buildDashboard_(${JSON.stringify(recs)}, '2026-12-01', '2026-12-07', '2026-12-05')`);
-  assert.strictEqual(d.kpi.ordered, 22, 'ไม่นับ E (เดือนก่อน) และ F (ยกเลิก)');
-  assert.strictEqual(d.kpi.onTime, 14, 'A ทัน D+1 + C ทันวันนัดรับ');
-  assert.strictEqual(d.kpi.pending, 5);
-  assert.strictEqual(d.kpi.overdue, 5, 'D (กำหนด 4 ธ.ค.) และ E เกินกำหนด ณ 5 ธ.ค.');
-  assert.strictEqual(d.kpi.inTransit, 5);
-  assert.strictEqual(d.kpi.orders, 4);
-  assert.strictEqual(d.days.length, 7);
-  const d1 = d.days[0];
-  assert.deepStrictEqual([d1.ordered, d1.shipped, d1.onTime, d1.backlog], [15, 0, 10, 17]);
-  assert.strictEqual(d.days[1].backlog, 11, '2 ธ.ค.: E2 + B5 + C4 (A ส่งแล้ว)');
-  assert.strictEqual(d.days[6].backlog, null, 'วันหลัง asOf ไม่คำนวณยอดค้าง');
-  assert.strictEqual(d.byType['มอไซค์ไฟฟ้า'].ordered, 5);
-  assert.strictEqual(d.byChannel.HP.pending, 2);
-  assert.strictEqual(d.reasons['สินค้าหมด'], 5);
-  assert.strictEqual(d.reasons['ยังไม่ระบุเหตุผล'], 3);
-  assert.strictEqual(d.topPending[0].model, 'Jenny');
-  assert.strictEqual(d.topPending[0].qty, 5);
-});
-
-t('groupOrders_ รวมบรรทัดเป็นใบ และสถานะทั้งใบ = ที่ล้าหลังที่สุด', () => {
-  const o = run(`groupOrders_([{ so: 'A', orderDate: '2026-12-02', qty: 1, status: 'ส่งสำเร็จ', shipDate: '2026-12-03' }, { so: 'A', orderDate: '2026-12-02', qty: 2, status: 'รอส่ง', shipDate: '' }, { so: 'B', orderDate: '2026-12-01', qty: 1, status: 'ยกเลิก' }])`);
-  assert.strictEqual(o.length, 2);
-  assert.strictEqual(o[0].qty, 3);
-  assert.strictEqual(o[0].status, 'รอส่ง');
-  assert.strictEqual(o[0].mixed, true);
-  assert.strictEqual(o[0].shipDate, '2026-12-03');
-  assert.strictEqual(o[1].status, 'ยกเลิก');
+t('dailyReport_ ช่วงกลางเดือนใช้ยอดยกมาต่อจากวันก่อนช่วง · ข้ามเดือนได้', () => {
+  const b = run('dailyReport_')(decRows('E-Bike'), '2026-12-09', '2026-12-11', '2026-12-14');
+  assert.strictEqual(b.days.length, 3);
+  assert.strictEqual(b.sum.opening, 114, 'ค้างสิ้นวัน 8 ธ.ค. = 114 (ไม่มีส่งวันที่ 8)');
+  assert.strictEqual(b.days[0].carry, 266);
+  assert.deepStrictEqual([b.sum.ordered, b.sum.shipped, b.sum.workload], [275, 227, 114 + 275]);
+  const e = run('dailyReport_')([], '2026-12-01', '2026-12-31', '2026-12-03');
+  assert.strictEqual(e.days.length, 3); assert.strictEqual(e.sum.pct, null);
+  const next = run('dailyReport_')(decRows('E-Bike').concat([{ date: '2027-01-02', ordered: 5, shipped: 3 }]), '2027-01-01', '2027-01-31', '2027-01-02');
+  assert.strictEqual(next.sum.opening, 120 - 38, 'ค้างสิ้น ธ.ค. ยกไป ม.ค.');
+  assert.strictEqual(next.days[1].carry, 82 + 5);
 });
 
 t('sharedClientCode_ รันได้ลำพัง (ไม่พึ่งตัวแปรภายนอก)', () => {
   const ctx = {};
   vm.createContext(ctx);
   vm.runInContext(run('sharedClientCode_()'), ctx);
-  const d = vm.runInContext(`buildDashboard_([{ so: 'A', orderDate: '2026-12-01', qty: 1, shipDate: '2026-12-01', status: 'ส่งสำเร็จ' }], '2026-12-01', '2026-12-02', '2026-12-02')`, ctx);
-  assert.strictEqual(d.kpi.onTime, 1);
-  assert.strictEqual(vm.runInContext(`groupOrders_([{ so: 'A', qty: 1, status: 'รอส่ง' }]).length`, ctx), 1);
-  assert.strictEqual(vm.runInContext(`shipTarget_({ orderDate: '2026-12-01' })`, ctx), '2026-12-02');
+  const d = vm.runInContext(`dailyReport_([{ date: '2026-12-01', ordered: 4, shipped: 2 }], '2026-12-01', '2026-12-02', '2026-12-02')`, ctx);
+  assert.strictEqual(d.days[1].carry, 2);
+  assert.strictEqual(vm.runInContext(`parseReasons_('สินค้าหมด=2')[0].qty`, ctx), 2);
+  assert.strictEqual(vm.runInContext(`addDays_('2026-12-31', 1)`, ctx), '2027-01-01');
 });
 
 t('sortRecords_ เรียงตาม APP.SORT หลายคีย์', () => {
@@ -159,11 +120,11 @@ t('safeCell_ กันสูตรในชีต', () => {
 });
 
 t('rowsToRecords_ จับคู่ตามหัวคอลัมน์แม้สลับลำดับ', () => {
-  const recs = run(`rowsToRecords_([['สถานะ', 'ID', 'เลขที่ SO'], ['ส่งสำเร็จ', 'T1', 'SO-1'], ['', '', '']])`);
+  const recs = run(`rowsToRecords_([['ประเภท', 'ID', 'วันที่แจ้งเบิก'], ['E-Bike', 'D1', '2026-12-01'], ['', '', '']])`);
   assert.strictEqual(recs.length, 1);
-  assert.strictEqual(recs[0].id, 'T1');
-  assert.strictEqual(recs[0].status, 'ส่งสำเร็จ');
-  assert.strictEqual(recs[0].qty, '');
+  assert.strictEqual(recs[0].id, 'D1');
+  assert.strictEqual(recs[0].ptype, 'E-Bike');
+  assert.strictEqual(recs[0].ordered, '');
 });
 
 t('nextId_ นับต่อจากเลขสูงสุดของวัน', () => {
@@ -174,15 +135,10 @@ t('nextId_ นับต่อจากเลขสูงสุดของวั
 t('can_ สิทธิ์ตาม role', () => {
   assert.strictEqual(run(`can_('viewer', 'saveRecord')`), false);
   assert.strictEqual(run(`can_('viewer', 'getHistory')`), true);
-  assert.strictEqual(run(`can_('staff', 'bulkUpdate')`), true);
-  assert.strictEqual(run(`can_('staff', 'deleteRecord')`), false);
+  assert.strictEqual(run(`can_('staff', 'saveRecords')`), true);
+  assert.strictEqual(run(`can_('viewer', 'deleteRecord')`), false);
   assert.strictEqual(run(`can_('admin', 'deleteUser')`), true);
   assert.strictEqual(run(`can_('admin', 'ไม่มี')`), false);
-});
-
-t('summarize_ นับตามสถานะ', () => {
-  const s = run(`summarize_([{ status: 'ส่งสำเร็จ' }, { status: 'รอส่ง' }, { status: 'รอส่ง' }], 'status', 'ส่งสำเร็จ')`);
-  assert.strictEqual(s.total, 3); assert.strictEqual(s.done, 1); assert.strictEqual(s.byStatus['รอส่ง'], 2);
 });
 
 // ---------------------------------------------------------------- login / สิทธิ์ / CRUD (ผ่านชีตจำลอง)
@@ -234,73 +190,54 @@ t('เข้าระบบด้วย PIN อย่างเดียว: PIN 
 });
 
 
-t('เพิ่ม/แก้/ลบรายการ + LOG + สิทธิ์ viewer/staff', () => {
+t('เพิ่ม/แก้/ลบยอด + LOG + สิทธิ์ viewer/staff', () => {
   const g = fresh();
   const tk = adminToken(g);
   let d = g.run(`saveRecord(${tk}, ${rec()}, ${OPT})`);
   assert.strictEqual(d.records.length, 1);
   const id = d.records[0].id;
-  assert.match(id, /^T\d{6}-001$/);
-  d = g.run(`saveRecord(${tk}, ${rec({ id: id, shipDate: '2026-12-02', status: 'ส่งสำเร็จ', doneDate: '2026-12-03' })}, ${OPT})`);
-  assert.strictEqual(d.records[0].status, 'ส่งสำเร็จ');
+  assert.match(id, /^D\d{6}-001$/);
+  d = g.run(`saveRecord(${tk}, ${rec({ id: id, shipped: 9, reasons: 'สินค้าหมด=1' })}, ${OPT})`);
+  assert.strictEqual(d.records[0].shipped, 9);
   assert.strictEqual(d.records[0].createdBy, 'admin');
-  assert.strictEqual(d.summary.done, 1);
+  throwsThai(() => g.run(`saveRecord(${tk}, ${rec()}, ${OPT})`), /แก้ไขแถวเดิม/);
 
   g.run(`saveUser(${tk}, { username: 'viewer1', name: 'ผู้ดู', role: 'viewer', pin: '135790' })`);
   g.run(`saveUser(${tk}, { username: 'staff1', name: 'พนักงาน', role: 'staff', pin: '246813' })`);
   const v = JSON.stringify(g.run(`login('135790')`).token);
   g.run(`changePin(${v}, '135790', '975310')`);
   assert.strictEqual(g.run(`getData(${v}, ${OPT})`).records.length, 1);
-  throwsThai(() => g.run(`saveRecord(${v}, ${rec()})`), /ไม่มีสิทธิ์/);
-  throwsThai(() => g.run(`bulkUpdate(${v}, ['${id}'], { note: 'x' })`), /ไม่มีสิทธิ์/);
+  throwsThai(() => g.run(`saveRecord(${v}, ${rec({ date: '2026-12-02' })})`), /ไม่มีสิทธิ์/);
+  throwsThai(() => g.run(`deleteRecord(${v}, '${id}')`), /ไม่มีสิทธิ์/);
   assert.ok(g.run(`getHistory(${v}, ['${id}'])`).length >= 2, 'viewer ดูประวัติได้');
   const s = JSON.stringify(g.run(`login('246813')`).token);
   g.run(`changePin(${s}, '246813', '864209')`);
-  throwsThai(() => g.run(`deleteRecord(${s}, '${id}')`), /ไม่มีสิทธิ์/);
-
-  d = g.run(`deleteRecord(${tk}, '${id}', ${OPT})`);
-  assert.strictEqual(d.records.length, 0);
+  d = g.run(`deleteRecord(${s}, '${id}', ${OPT})`);
+  assert.strictEqual(d.records.length, 0, 'staff ลบยอดที่กรอกผิดได้');
   const log = g.ss.getSheetByName('LOG')._data().map((r) => r[2]);
   assert.deepStrictEqual(log.slice(1).filter((a) => /เพิ่ม$|แก้ไข$|ลบ$/.test(a)), ['เพิ่ม', 'แก้ไข', 'ลบ']);
 });
 
-t('saveRecords เพิ่มหลายบรรทัด: เลขที่ไม่ซ้ำ และผิด 1 บรรทัด = ไม่บันทึกทั้งชุด', () => {
+t('saveRecords บันทึก E-Bike + E-Motor วันเดียวกัน · ผิด 1 แถว = ไม่บันทึกทั้งชุด', () => {
   const g = fresh();
   const tk = adminToken(g);
-  const d = g.run(`saveRecords(${tk}, [${rec({ model: 'X3' })}, ${rec({ model: 'Jenny' })}, ${rec({ model: 'LEGEND', ptype: 'มอไซค์ไฟฟ้า' })}], ${OPT})`);
-  assert.strictEqual(d.records.length, 3);
-  assert.strictEqual(new Set(d.records.map((r) => r.id)).size, 3);
-  throwsThai(() => g.run(`saveRecords(${tk}, [${rec({ so: 'SO-2' })}, ${rec({ so: 'SO-2', status: 'ส่งสำเร็จ' })}], ${OPT})`), /รายการที่ 2: .*วันที่ส่งออก/);
-  assert.strictEqual(g.run(`getData(${tk}, ${OPT})`).records.length, 3, 'ชุดที่ผิดไม่ถูกบันทึกเลย');
+  const d = g.run(`saveRecords(${tk}, [${rec()}, ${rec({ ptype: 'E-Motor' })}], ${OPT})`);
+  assert.strictEqual(d.records.length, 2);
+  assert.strictEqual(new Set(d.records.map((r) => r.id)).size, 2);
+  throwsThai(() => g.run(`saveRecords(${tk}, [${rec({ date: '2026-12-02' })}, ${rec({ date: '2026-12-02', ptype: 'E-Motor', ordered: -3 })}], ${OPT})`), /รายการที่ 2: .*ไม่ติดลบ/);
+  throwsThai(() => g.run(`saveRecords(${tk}, [${rec({ date: '2026-12-03' })}, ${rec({ date: '2026-12-03' })}], ${OPT})`), /รายการที่ 2: .*แถวเดิม/);
+  assert.strictEqual(g.run(`getData(${tk}, ${OPT})`).records.length, 2, 'ชุดที่ผิดไม่ถูกบันทึกเลย');
   throwsThai(() => g.run(`saveRecords(${tk}, [], ${OPT})`), /ไม่มีรายการ/);
 });
 
-t('bulkUpdate เปลี่ยนเฉพาะช่องที่อนุญาต และตรวจกติกาทุกรายการ', () => {
+t('getData ส่งยอดทุกวันจนถึงสิ้นช่วง (ใช้คำนวณยอดยกมา)', () => {
   const g = fresh();
   const tk = adminToken(g);
-  const d = g.run(`saveRecords(${tk}, [${rec({ note: 'เดิม' })}, ${rec({ model: 'Jenny' })}], ${OPT})`);
-  const ids = JSON.stringify(d.records.map((r) => r.id));
-  throwsThai(() => g.run(`bulkUpdate(${tk}, ${ids}, { status: 'ส่งสำเร็จ' }, ${OPT})`), /วันที่ส่งออก/);
-  const e = g.run(`bulkUpdate(${tk}, ${ids}, { shipDate: '2026-12-02', status: 'ระหว่างขนส่ง', qty: 99, createdBy: 'x' }, ${OPT})`);
-  e.records.forEach((r) => {
-    assert.strictEqual(r.status, 'ระหว่างขนส่ง');
-    assert.strictEqual(r.qty, 2, 'ช่องนอกรายการที่อนุญาตไม่ถูกแก้');
-    assert.strictEqual(r.createdBy, 'admin');
-  });
-  assert.strictEqual(e.records.filter((r) => r.model === 'X3')[0].note, 'เดิม');
-  throwsThai(() => g.run(`bulkUpdate(${tk}, ['ไม่มี'], { note: 'x' }, ${OPT})`), /ไม่พบรายการ/);
-  const h = g.run(`getHistory(${tk}, ${ids})`);
-  assert.strictEqual(h.filter((x) => x.action === 'แก้ไข').length, 2);
-  assert.strictEqual(h[h.length - 1].detail.status, 'ระหว่างขนส่ง');
-});
-
-t('getData กรองตามช่วงวันที่ (รวมรายการค้างจากก่อนช่วง)', () => {
-  const g = fresh();
-  const tk = adminToken(g);
-  g.run(`saveRecords(${tk}, [${rec({ so: 'OLD-DONE', orderDate: '2026-10-01', shipDate: '2026-10-02', status: 'ระหว่างขนส่ง' })}, ${rec({ so: 'OLD-OPEN', orderDate: '2026-10-05' })}, ${rec({ so: 'NOW' })}], ${OPT})`);
+  g.run(`saveRecords(${tk}, [${rec({ date: '2026-10-01' })}, ${rec({ date: '2026-12-05' })}, ${rec({ date: '2027-01-02' })}], ${OPT})`);
   const d = g.run(`getData(${tk}, { from: '2026-12-01', to: '2026-12-31' })`);
-  assert.strictEqual(d.records.map((r) => r.so).sort().join(), 'NOW,OLD-OPEN');
+  assert.strictEqual(d.records.map((r) => r.date).sort().join(), '2026-10-01,2026-12-05');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(d.range)), { from: '2026-12-01', to: '2026-12-31' });
+  assert.strictEqual(d.app.reasons[0], 'สินค้าหมด');
   throwsThai(() => g.run(`getData(${tk}, { from: '2026-12-31', to: '2026-12-01' })`), /ช่วงวันที่/);
 });
 
@@ -309,8 +246,8 @@ t('วันที่ไม่ถูกชีตแปลงเป็น Date ·
   const tk = adminToken(g);
   const d = g.run(`saveRecord(${tk}, ${rec()}, ${OPT})`);
   const id = d.records[0].id;
-  assert.strictEqual(d.records[0].orderDate, '2026-12-01');
-  const row = g.ss.getSheetByName('DATA')._data()[1];
+  assert.strictEqual(d.records[0].date, '2026-12-01');
+  const row = g.ss.getSheetByName('DAILY')._data()[1];
   assert.ok(row.includes('2026-12-01'), 'ชีตเก็บวันที่เป็นข้อความ');
 
   g.run('APP.OWN_ONLY = true');
@@ -318,7 +255,7 @@ t('วันที่ไม่ถูกชีตแปลงเป็น Date ·
   const s1 = JSON.stringify(g.run(`login('246813')`).token);
   g.run(`changePin(${s1}, '246813', '864209')`);
   throwsThai(() => g.run(`saveRecord(${s1}, ${rec({ id: id, note: 'x' })})`), /เฉพาะรายการของตัวเอง/);
-  throwsThai(() => g.run(`bulkUpdate(${s1}, ['${id}'], { note: 'x' })`), /เฉพาะรายการของตัวเอง/);
+  throwsThai(() => g.run(`deleteRecord(${s1}, '${id}')`), /เฉพาะรายการของตัวเอง/);
 });
 
 t('ต้องมี admin อย่างน้อย 1 คน และลบตัวเองไม่ได้', () => {
@@ -335,7 +272,8 @@ t('handlePost_ เรียกได้เฉพาะ action ที่อนุ
   assert.strictEqual(post({ action: 'constructor', args: [] }).error, 'ไม่รู้จัก action');
   assert.strictEqual(post({ action: 'saveMany_', args: [] }).error, 'ไม่รู้จัก action');
   assert.match(post({ action: 'getData', args: ['token-ปลอม'] }).error, /SESSION/);
-  assert.match(post({ action: 'bulkUpdate', args: [null, ['x'], { note: 'x' }] }).error, /SESSION/);
+  assert.strictEqual(post({ action: 'bulkUpdate', args: [] }).error, 'ไม่รู้จัก action');
+  assert.match(post({ action: 'saveRecords', args: [null, []] }).error, /SESSION/);
   assert.match(post({ action: 'listUsers', args: [] }).error, /SESSION/);
   const r = post({ action: 'login', args: ['123456'] });
   assert.ok(r.ok && r.data.token);

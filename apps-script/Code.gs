@@ -8,55 +8,45 @@
  */
 
 // ================================================================ 1) CONFIG — แก้เฉพาะบล็อกนี้
+// ข้อมูลแบบเดียวกับชีต "Sheet1 (เป้)": 1 แถว = ยอดของ 1 วัน × 1 ประเภท (E-Bike / E-Motor)
+// กรอกเฉพาะ แจ้งเบิก · ส่งทัน D+1 · เหตุผล — "รวมยอดยกมา" และ "% สำเร็จ" ระบบคำนวณเอง (dailyReport_)
 const APP = {
   NAME: 'รายงานส่งออกขนส่ง',
   SHORT: 'EM',
-  RECORD_NOUN: 'รายการส่งออก',             // 1 รายการ = สินค้า 1 บรรทัดในใบสั่งขาย (SO)
-  ID_PREFIX: 'T',                          // เลขที่ภายใน = T + yyMMdd + -001
-  // type: text | textarea | number | date | time | select | tel   (date/time เก็บในชีตเป็นข้อความ)
-  // list: แสดงบนการ์ด · search: ใช้ค้นหา (ช่องแรกที่ search=true เป็นหัวการ์ด) · status: ช่องสถานะ (ใช้สรุปยอด)
-  // group: 'order' = ข้อมูลระดับใบสั่งขาย (ใช้ร่วมทุกบรรทัดของ SO เดียวกัน) · 'line' = ข้อมูลสินค้า · 'ship' = ข้อมูลการส่ง
+  RECORD_NOUN: 'ยอดรายวัน',
+  ID_PREFIX: 'D',                          // เลขที่ภายใน = D + yyMMdd + -001
+  // type: text | textarea | number | date | select  (date เก็บในชีตเป็นข้อความ)
   FIELDS: [
-    { key: 'so', label: 'เลขที่ SO', type: 'text', required: true, list: true, search: true, group: 'order' },
-    { key: 'orderDate', label: 'วันที่แจ้งเบิก', type: 'date', required: true, list: true, group: 'order' },
-    { key: 'channel', label: 'ช่องทาง', type: 'select', options: ['Dealer', 'HP', 'สยามชัย'], required: true, list: true, group: 'order' },
-    { key: 'customer', label: 'ลูกค้า', type: 'text', required: true, search: true, group: 'order' },
-    { key: 'shipTo', label: 'สถานที่ส่ง', type: 'text', search: true, group: 'order' },
-    { key: 'dueDate', label: 'ลูกค้านัดรับ', type: 'date', group: 'order' },
-    { key: 'ptype', label: 'ประเภทสินค้า', type: 'select', options: ['จักรยานไฟฟ้า', 'มอไซค์ไฟฟ้า'], required: true, list: true, group: 'line' },
-    { key: 'model', label: 'รุ่น / สินค้า', type: 'text', required: true, search: true, group: 'line' },
-    { key: 'qty', label: 'จำนวน', type: 'number', unit: 'คัน', required: true, list: true, group: 'line' },
-    { key: 'amount', label: 'มูลค่า', type: 'number', unit: 'บาท', group: 'line' },
-    { key: 'shipDate', label: 'วันที่ส่งออก', type: 'date', group: 'ship' },
-    { key: 'status', label: 'สถานะ', type: 'select', options: ['รอส่ง', 'ระหว่างขนส่ง', 'ส่งสำเร็จ', 'ไม่สำเร็จ', 'ยกเลิก'], required: true, list: true, status: true, group: 'ship' },
-    { key: 'doneDate', label: 'วันที่ถึงลูกค้า', type: 'date', group: 'ship' },
-    { key: 'reason', label: 'เหตุผลที่ล่าช้า / ไม่สำเร็จ', type: 'select', options: ['สินค้าหมด', 'ลูกค้าระบุวันรับ', 'รถขนส่งไม่พอ', 'เอกสาร/ข้อมูลไม่ครบ', 'ติดต่อลูกค้าไม่ได้', 'สินค้าเสียหาย', 'อื่น ๆ'], group: 'ship' },
-    { key: 'note', label: 'หมายเหตุ', type: 'textarea', search: true, group: 'ship' },
+    { key: 'date', label: 'วันที่แจ้งเบิก', type: 'date', required: true },
+    { key: 'ptype', label: 'ประเภท', type: 'select', options: ['E-Bike', 'E-Motor'], required: true },
+    { key: 'ordered', label: 'Order แจ้งเบิก', type: 'number', unit: 'คัน' },
+    { key: 'shipped', label: 'ส่งทัน D+1', type: 'number', unit: 'คัน' },
+    { key: 'opening', label: 'ยอดยกมาตั้งต้น', type: 'number', unit: 'คัน' },   // เว้นว่าง = ต่อจากวันก่อน
+    { key: 'reasons', label: 'เหตุผลที่ไม่สำเร็จ / จำนวนคัน', type: 'text' },   // "สินค้าหมด=8; ลูกค้าระบุวันรับ"
+    { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
   ],
-  DONE_STATUS: 'ส่งสำเร็จ',
-  OPEN_LABEL: 'ค้างส่ง',
-  STATUS_TONE: { 'รอส่ง': 'warn', 'ระหว่างขนส่ง': 'info', 'ส่งสำเร็จ': 'ok', 'ไม่สำเร็จ': 'bad', 'ยกเลิก': 'muted' },
-  SORT: [['orderDate', 'desc'], ['so', 'desc'], ['id', 'asc']],
+  TYPE_NAMES: { 'E-Bike': 'Electric Bicycle (E-Bike)', 'E-Motor': 'Electric Motorcycle (E-Motor)' },
+  REASONS: ['สินค้าหมด', 'ลูกค้าระบุวันรับ', 'รถขนส่งไม่พอ', 'เอกสาร/ข้อมูลไม่ครบ', 'ติดต่อลูกค้าไม่ได้', 'สินค้าเสียหาย', 'อื่น ๆ'],
+  SORT: [['date', 'desc'], ['ptype', 'asc']],
   OWN_ONLY: false,
-  RANGE_MAX_DAYS: 400,                     // ช่วงวันที่ที่ขอดูได้ต่อครั้ง (กันข้อมูลก้อนใหญ่เกิน)
 };
 
 // กติกาเฉพาะงาน — เรียกหลังตรวจฟิลด์ ภายใน lock ด้วยข้อมูลล่าสุดจากชีต
 // throw new Error('ข้อความไทย') เพื่อปฏิเสธ · แก้ค่าใน rec ได้ · ctx = { records, id, old, user }
 function beforeSave_(rec, ctx) {
-  rec.so = String(rec.so).toUpperCase();
-  // สถานะตามวันที่: มีวันที่ส่งออกแล้ว → อย่างน้อย "ระหว่างขนส่ง" · มีวันที่ถึงลูกค้า → "ส่งสำเร็จ"
-  // (ใน Excel เดิมสถานะมักถูกลืมอัปเดต ทำให้หน้ารายการแสดง "รอส่ง" ทั้งที่ส่งแล้ว)
-  if (rec.doneDate && (rec.status === 'รอส่ง' || rec.status === 'ระหว่างขนส่ง')) rec.status = 'ส่งสำเร็จ';
-  if (rec.shipDate && rec.status === 'รอส่ง') rec.status = 'ระหว่างขนส่ง';
-  if (rec.shipDate && rec.shipDate < rec.orderDate) throw new Error('วันที่ส่งออกต้องไม่ก่อนวันที่แจ้งเบิก');
-  if (rec.doneDate && rec.shipDate && rec.doneDate < rec.shipDate) throw new Error('วันที่ถึงลูกค้าต้องไม่ก่อนวันที่ส่งออก');
-  if (rec.dueDate && rec.dueDate < rec.orderDate) throw new Error('วันลูกค้านัดรับต้องไม่ก่อนวันที่แจ้งเบิก');
-  if ((rec.status === 'ระหว่างขนส่ง' || rec.status === 'ส่งสำเร็จ' || rec.status === 'ไม่สำเร็จ') && !rec.shipDate) throw new Error('สถานะ "' + rec.status + '" ต้องใส่วันที่ส่งออก');
-  if (rec.doneDate && rec.status !== 'ส่งสำเร็จ') throw new Error('ใส่วันที่ถึงลูกค้าได้เฉพาะสถานะ "ส่งสำเร็จ"');
-  if (rec.status === 'ไม่สำเร็จ' && !rec.reason) throw new Error('สถานะ "ไม่สำเร็จ" ต้องเลือกเหตุผล');
-  if (!(rec.qty > 0)) throw new Error('จำนวนต้องมากกว่า 0');
-  if (rec.amount !== '' && rec.amount < 0) throw new Error('มูลค่าต้องไม่ติดลบ');
+  ['ordered', 'shipped', 'opening'].forEach((k) => {
+    if (rec[k] !== '' && !(Number.isInteger(rec[k]) && rec[k] >= 0)) throw new Error(APP.FIELDS.filter((f) => f.key === k)[0].label + ' ต้องเป็นจำนวนเต็มไม่ติดลบ');
+  });
+  const rs = parseReasons_(rec.reasons);
+  rs.forEach((x) => {
+    if (APP.REASONS.indexOf(x.reason) < 0) throw new Error('เหตุผล "' + x.reason + '" ไม่อยู่ในรายการ');
+    if (x.qty !== '' && !(Number.isInteger(x.qty) && x.qty > 0)) throw new Error('จำนวนคันของเหตุผล "' + x.reason + '" ต้องเป็นจำนวนเต็มมากกว่า 0');
+  });
+  rec.reasons = rs.map((x) => x.reason + (x.qty !== '' ? '=' + x.qty : '')).join('; ');
+  if (rec.ordered === '' && rec.shipped === '' && rec.opening === '' && !rec.reasons && !rec.note) throw new Error('ยังไม่ได้กรอกยอด');
+  // 1 วัน มีได้ 1 แถวต่อประเภท
+  const dup = (ctx.records || []).filter((r) => r.date === rec.date && r.ptype === rec.ptype && r.id !== ctx.id)[0];
+  if (dup) throw new Error('มียอด ' + rec.ptype + ' ของวันที่ ' + rec.date + ' แล้ว ให้แก้ไขแถวเดิม');
 }
 
 const ROLES = { admin: 'ผู้ดูแลระบบ', staff: 'พนักงาน', viewer: 'ดูอย่างเดียว' };
@@ -66,15 +56,15 @@ const PERMS = {
   getHistory: ['admin', 'staff', 'viewer'],
   saveRecord: ['admin', 'staff'],
   saveRecords: ['admin', 'staff'],
-  bulkUpdate: ['admin', 'staff'],
-  deleteRecord: ['admin'],
+  deleteRecord: ['admin', 'staff'],
   listUsers: ['admin'],
   saveUser: ['admin'],
   deleteUser: ['admin'],
 };
 const CFG = {
-  DATA: 'DATA', USERS: 'USERS', LOG: 'LOG',
-  CACHE_KEY: 'data_v1', CACHE_TTL: 300, SESSION_TTL: 6 * 3600,
+  DATA: 'DAILY',   // ชีตใหม่ (ชีต DATA แบบรายใบสั่งขายเดิมไม่ถูกใช้แล้ว)
+  USERS: 'USERS', LOG: 'LOG',
+  CACHE_KEY: 'daily_v1', CACHE_TTL: 300, SESSION_TTL: 6 * 3600,
   // เข้าระบบด้วย PIN อย่างเดียว → นับ PIN ผิดรวมทั้งระบบ (ไม่รู้ว่าใครพิมพ์) ผิดครบ MAX_FAIL ครั้งใน LOCK_SEC วินาที = ปิดการเข้าระบบชั่วคราว
   MAX_FAIL: 8, LOCK_SEC: 900, FIRST_PIN: '123456',
   USER_HEADERS: ['Username', 'ชื่อ', 'Role', 'Salt', 'Hash', 'ต้องเปลี่ยน PIN', 'ใช้งาน', 'สร้างเมื่อ'],
@@ -210,154 +200,63 @@ function validUsername_(u) {
   return /^[a-z0-9._-]{2,30}$/.test(String(u || ''));
 }
 
-// สรุปยอดตามสถานะ (หน้าเว็บใช้ตัวเดียวกันผ่าน sharedClientCode_)
-function summarize_(records, statusKey, doneStatus) {
-  const by = {};
-  let done = 0;
-  (records || []).forEach((r) => {
-    const s = String(r[statusKey] || 'ไม่ระบุ');
-    by[s] = (by[s] || 0) + 1;
-    if (s === doneStatus) done++;
-  });
-  return { total: (records || []).length, done: done, open: (records || []).length - done, byStatus: by };
-}
-
 // วันที่ 'YYYY-MM-DD' บวก/ลบวัน (หน้าเว็บใช้ตัวเดียวกัน)
 function addDays_(ymd, n) {
   const p = String(ymd).split('-').map(Number);
   return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10);
 }
 
-// กำหนดส่งของบรรทัด = วันลูกค้านัดรับ (ถ้ามี) ไม่งั้น วันแจ้งเบิก + 1 (D+1)
-// ส่งทัน = มีวันที่ส่งออก และไม่เกินกำหนดส่ง · สถานะยกเลิก ไม่นับ
-function shipTarget_(r) {
-  if (r.dueDate) return r.dueDate;
-  const p = String(r.orderDate).split('-').map(Number);
-  return new Date(Date.UTC(p[0], p[1] - 1, p[2] + 1)).toISOString().slice(0, 10);
+// "สินค้าหมด=8; ลูกค้าระบุวันรับ" → [{reason:'สินค้าหมด', qty:8}, {reason:'ลูกค้าระบุวันรับ', qty:''}]
+function parseReasons_(text) {
+  return String(text == null ? '' : text).split(/[;\n]/).map((s) => s.trim()).filter(Boolean).map((s) => {
+    const m = s.match(/^(.*?)\s*[=:]\s*([^=:]*)$/);
+    const reason = (m ? m[1] : s).trim(), q = m ? m[2].trim() : '';
+    return { reason: reason, qty: q === '' ? '' : Number(q.replace(/,/g, '')) };
+  });
 }
 
-// รายการที่เกี่ยวกับช่วง from..to: แจ้งเบิกในช่วง หรือแจ้งก่อนช่วงแต่ยังไม่ส่ง/ส่งในช่วง (ใช้คำนวณยอดยกมา)
-function inRange_(r, from, to) {
-  if (!r.orderDate || r.orderDate > to) return false;
-  return r.orderDate >= from || !r.shipDate || r.shipDate >= from;
-}
-
-// สรุป Dashboard ของช่วง from..to (หน้าเว็บเรียกเองหลังกรองช่องทาง/ประเภท) — ฟังก์ชันนี้ต้องไม่พึ่งตัวแปรภายนอก
-function buildDashboard_(records, from, to, today) {
+// รายงานรายวันแบบชีต "Sheet1 (เป้)" ของ 1 ประเภท (records = ยอดรายวันของประเภทนั้น ทุกวันจนถึง to)
+//   รวมยอดยกมา(วันนี้) = รวมยอดยกมา(เมื่อวาน) − ส่งทัน(เมื่อวาน) + แจ้งเบิก(วันนี้)   [Excel: =D4-E4+C5]
+//   วันที่กรอก "ยอดยกมาตั้งต้น" → รวมยอดยกมา = ยอดยกมาตั้งต้น + แจ้งเบิกวันนั้น (เริ่มนับใหม่ เช่น ต้นเดือน)
+//   % สำเร็จ = ส่งทัน ÷ รวมยอดยกมา (ว่างถ้าไม่ได้กรอกส่งทัน)   [Excel: =E/D]
+//   รวมช่วง: ยกมาต้นช่วง + แจ้งเบิกทั้งช่วง = งานทั้งหมด · % = ส่งทันทั้งช่วง ÷ งานทั้งหมด · ค้างยกไป = งานทั้งหมด − ส่งทัน
+// วันหลัง lastDay (วันนี้ หรือวันล่าสุดที่มีข้อมูล) ไม่แสดง · ฟังก์ชันนี้ต้องไม่พึ่งตัวแปรภายนอก
+function dailyReport_(records, from, to, today) {
   const add = (ymd, n) => { const p = String(ymd).split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); };
-  const target = (r) => r.dueDate || add(r.orderDate, 1);
-  const q = (r) => Number(r.qty) || 0;
-  const live = (records || []).filter((r) => r.status !== 'ยกเลิก' && r.orderDate);
-  const inPeriod = live.filter((r) => r.orderDate >= from && r.orderDate <= to);
-  const sum = (arr) => arr.reduce((a, r) => a + q(r), 0);
-  today = today || new Date().toISOString().slice(0, 10);
-  const asOf = to < today ? to : today;
-  const isLate = (r) => (r.shipDate ? r.shipDate > target(r) : asOf > target(r));
-  const k = {
-    ordered: sum(inPeriod),
-    orders: Object.keys(inPeriod.reduce((o, r) => { o[r.so] = 1; return o; }, {})).length,
-    onTime: sum(inPeriod.filter((r) => r.shipDate && r.shipDate <= target(r))),
-    shipped: sum(inPeriod.filter((r) => r.shipDate)),
-    delivered: sum(inPeriod.filter((r) => r.status === 'ส่งสำเร็จ')),
-    failed: sum(inPeriod.filter((r) => r.status === 'ไม่สำเร็จ')),
-    pending: sum(live.filter((r) => !r.shipDate && r.orderDate <= to)),
-    overdue: sum(live.filter((r) => !r.shipDate && r.orderDate <= to && asOf > target(r))),
-    inTransit: sum(live.filter((r) => r.status === 'ระหว่างขนส่ง' && r.orderDate <= to)),
-    amount: inPeriod.reduce((a, r) => a + (Number(r.amount) || 0), 0),
-  };
-  k.onTimePct = k.ordered ? k.onTime / k.ordered : null;
-  // % สำเร็จแบบรายงานเดิม (Excel "Sheet1 (เป้)"): ส่งออกในช่วง ÷ (ยอดยกมาต้นช่วง + แจ้งเบิกในช่วง)
-  // = เคลียร์งานในมือได้กี่ % (นับคันที่ส่งช้าด้วย) ต่างจาก onTimePct ที่ดูว่าส่งทันกำหนดหรือไม่
-  k.opening = sum(live.filter((r) => r.orderDate < from && (!r.shipDate || r.shipDate >= from)));
-  k.shippedInRange = sum(live.filter((r) => r.shipDate && r.shipDate >= from && r.shipDate <= to));
-  k.workload = k.opening + k.ordered;
-  k.clearPct = k.workload ? k.shippedInRange / k.workload : null;
-  const lead = inPeriod.filter((r) => r.shipDate);
-  const leadQty = sum(lead);
-  k.leadDays = leadQty ? lead.reduce((a, r) => a + q(r) * Math.round((Date.parse(r.shipDate) - Date.parse(r.orderDate)) / 864e5), 0) / leadQty : null;
-
-  // รายวัน: แจ้งเบิก · ส่งออก · ยอดค้างสิ้นวัน · ส่งทัน
-  // + แบบรายงานเดิม: carry = รวมยอดยกมา (ค้างจากวันก่อน + แจ้งวันนี้) · clearPct = ส่งออกวันนั้น ÷ carry
-  // · lateReasons = เหตุผลของคันที่เลยกำหนดแล้วยังไม่ส่ง ณ สิ้นวัน
+  const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
+  const parse = (text) => String(text == null ? '' : text).split(/[;\n]/).map((s) => s.trim()).filter(Boolean).map((s) => {
+    const m = s.match(/^(.*?)\s*[=:]\s*([^=:]*)$/);
+    return { reason: (m ? m[1] : s).trim(), qty: m && m[2].trim() !== '' ? Number(m[2].trim()) : null };
+  });
+  const byDate = {};
+  (records || []).forEach((r) => { if (r.date && r.date <= to) byDate[r.date] = r; });
+  const dates = Object.keys(byDate).sort();
+  const latest = dates.length && dates[dates.length - 1] > today ? dates[dates.length - 1] : today;
+  const lastDay = latest < to ? latest : to;
+  const start = dates.length && dates[0] < from ? dates[0] : from;
   const days = [];
-  for (let d = from; d <= to && days.length < 400; d = add(d, 1)) {
-    const ord = live.filter((r) => r.orderDate === d);
-    const future = d > asOf;
-    const shipped = sum(live.filter((r) => r.shipDate === d));
-    const carry = future ? null : sum(live.filter((r) => r.orderDate <= d && (!r.shipDate || r.shipDate >= d)));
-    const lateReasons = {};
-    if (!future) live.filter((r) => r.orderDate <= d && (!r.shipDate || r.shipDate > d) && target(r) < d).forEach((r) => {
-      const x = r.reason || 'ยังไม่ระบุเหตุผล';
-      lateReasons[x] = (lateReasons[x] || 0) + q(r);
-    });
-    days.push({
-      date: d,
-      ordered: sum(ord),
-      shipped: shipped,
-      onTime: sum(ord.filter((r) => r.shipDate && r.shipDate <= target(r))),
-      backlog: future ? null : sum(live.filter((r) => r.orderDate <= d && (!r.shipDate || r.shipDate > d))),
-      carry: carry,
-      clearPct: carry ? shipped / carry : null,
-      lateReasons: lateReasons,
-    });
+  const sum = { opening: null, ordered: 0, shipped: 0, workload: 0, pct: null, left: 0, reasons: {}, entered: 0 };
+  let carry = 0, prevShipped = 0;
+  for (let d = start; d <= lastDay; d = add(d, 1)) {
+    const r = byDate[d] || null;
+    const ordered = r ? num(r.ordered) : null, shipped = r ? num(r.shipped) : null, opening = r ? num(r.opening) : null;
+    const before = opening != null ? opening : carry - prevShipped;
+    carry = before + (ordered || 0);
+    prevShipped = shipped || 0;
+    if (d < from) continue;
+    if (sum.opening == null) sum.opening = before;
+    const reasons = r ? parse(r.reasons) : [];
+    days.push({ date: d, id: r ? r.id : '', ordered: ordered, carry: carry, shipped: shipped, pct: shipped != null && carry ? shipped / carry : null,
+      opening: opening, reasons: reasons, note: r ? r.note || '' : '', left: carry - (shipped || 0) });
+    sum.ordered += ordered || 0; sum.shipped += shipped || 0;
+    if (r) sum.entered++;
+    reasons.forEach((x) => { sum.reasons[x.reason] = (sum.reasons[x.reason] || 0) + (x.qty || 0); });
   }
-
-  const groupBy = (key, keys) => {
-    const out = {};
-    (keys || []).forEach((x) => { out[x] = { ordered: 0, onTime: 0, pending: 0 }; });
-    inPeriod.forEach((r) => {
-      const g = out[r[key]] || (out[r[key]] = { ordered: 0, onTime: 0, pending: 0 });
-      g.ordered += q(r);
-      if (r.shipDate && r.shipDate <= target(r)) g.onTime += q(r);
-    });
-    live.filter((r) => !r.shipDate && r.orderDate <= to).forEach((r) => {
-      const g = out[r[key]] || (out[r[key]] = { ordered: 0, onTime: 0, pending: 0 });
-      g.pending += q(r);
-    });
-    return out;
-  };
-
-  // เหตุผล: นับจำนวนคันของบรรทัดที่ล่าช้าหรือไม่สำเร็จ (ไม่ระบุ = ยังไม่ได้ใส่เหตุผล)
-  const reasons = {};
-  inPeriod.filter((r) => isLate(r) || r.status === 'ไม่สำเร็จ').forEach((r) => {
-    const x = r.reason || 'ยังไม่ระบุเหตุผล';
-    reasons[x] = (reasons[x] || 0) + q(r);
-  });
-
-  // รุ่นที่ค้างส่งมากที่สุด
-  const pend = {};
-  live.filter((r) => !r.shipDate && r.orderDate <= to).forEach((r) => { pend[r.model] = (pend[r.model] || 0) + q(r); });
-  const topPending = Object.keys(pend).map((m) => ({ model: m, qty: pend[m] })).sort((a, b) => b.qty - a.qty).slice(0, 8);
-
-  return { from: from, to: to, asOf: asOf, kpi: k, days: days, byType: groupBy('ptype', ['จักรยานไฟฟ้า', 'มอไซค์ไฟฟ้า']),
-    byChannel: groupBy('channel', ['Dealer', 'HP', 'สยามชัย']), reasons: reasons, topPending: topPending };
-}
-
-// รวมบรรทัดเป็นใบสั่งขาย (SO) — ใช้ในหน้ารายการและไทม์ไลน์
-function groupOrders_(records) {
-  const map = {}, list = [];
-  (records || []).forEach((r) => {
-    let o = map[r.so];
-    if (!o) {
-      o = map[r.so] = { so: r.so, orderDate: r.orderDate, channel: r.channel, customer: r.customer, shipTo: r.shipTo, dueDate: r.dueDate, lines: [], qty: 0, amount: 0, statuses: {} };
-      list.push(o);
-    }
-    o.lines.push(r);
-    o.qty += Number(r.qty) || 0;
-    o.amount += Number(r.amount) || 0;
-    o.statuses[r.status] = (o.statuses[r.status] || 0) + (Number(r.qty) || 0);
-    if (r.orderDate < o.orderDate) o.orderDate = r.orderDate;
-  });
-  // สถานะของทั้งใบ = สถานะที่ "ล้าหลังที่สุด" ของบรรทัดที่ไม่ยกเลิก
-  const order = ['ไม่สำเร็จ', 'รอส่ง', 'ระหว่างขนส่ง', 'ส่งสำเร็จ', 'ยกเลิก'];
-  list.forEach((o) => {
-    const has = Object.keys(o.statuses);
-    o.status = order.filter((s) => has.indexOf(s) >= 0 && (s !== 'ยกเลิก' || has.length === 1))[0] || has[0];
-    o.mixed = has.filter((s) => s !== 'ยกเลิก').length > 1;
-    const ships = o.lines.map((l) => l.shipDate).filter(Boolean).sort();
-    o.shipDate = ships.length ? ships[ships.length - 1] : '';
-  });
-  return list;
+  if (sum.opening == null) sum.opening = carry - prevShipped;
+  sum.workload = sum.opening + sum.ordered;
+  sum.pct = sum.workload ? sum.shipped / sum.workload : null;
+  sum.left = sum.workload - sum.shipped;
+  return { days: days, sum: sum };
 }
 
 // ================================================================ 3) ชีต / cache
@@ -548,7 +447,7 @@ function changePin(token, oldPin, newPin) {
   return { me: me_(u) };
 }
 
-// opts = { from, to } ('YYYY-MM-DD') · ไม่ใส่ = 2 เดือนล่าสุด
+// opts = { from, to } ('YYYY-MM-DD') · ไม่ใส่ = 2 เดือนล่าสุด · ส่งยอดทุกวันจนถึง to (ใช้คำนวณยอดยกมา)
 function getData(token, opts) {
   const u = auth_(token, 'getData');
   opts = opts || {};
@@ -557,17 +456,14 @@ function getData(token, opts) {
   const to = ymd.test(opts.to || '') ? opts.to : today;
   let from = ymd.test(opts.from || '') ? opts.from : addDays_(to, -60);
   if (from > to) throw new Error('ช่วงวันที่ไม่ถูกต้อง');
-  if (from < addDays_(to, -APP.RANGE_MAX_DAYS)) from = addDays_(to, -APP.RANGE_MAX_DAYS);
-  const statusField = APP.FIELDS.filter((f) => f.status)[0];
-  const records = readRecords_().filter((r) => inRange_(r, from, to));
+  const records = readRecords_().filter((r) => r.date && r.date <= to);   // ทุกวันก่อนหน้าด้วย เพื่อคำนวณยอดยกมาต่อเนื่อง
   return {
     me: me_(u),
-    app: { name: APP.NAME, short: APP.SHORT, noun: APP.RECORD_NOUN, fields: APP.FIELDS, done: APP.DONE_STATUS, roles: ROLES,
-      openLabel: APP.OPEN_LABEL || 'ค้างอยู่', tone: APP.STATUS_TONE || {}, sort: APP.SORT || [['id', 'desc']], ownOnly: !!APP.OWN_ONLY },
+    app: { name: APP.NAME, short: APP.SHORT, noun: APP.RECORD_NOUN, fields: APP.FIELDS, types: APP.TYPE_NAMES, reasons: APP.REASONS, roles: ROLES,
+      sort: APP.SORT, ownOnly: !!APP.OWN_ONLY },
     can: Object.keys(PERMS).reduce((o, a) => { o[a] = can_(u.role, a); return o; }, {}),
     range: { from: from, to: to },
     records: records,
-    summary: statusField ? summarize_(records, statusField.key, APP.DONE_STATUS) : null,
     updated: now_(),
   };
 }
@@ -587,7 +483,7 @@ function saveMany_(u, inputs) {
     const stamp = now_();
     const ids = values.slice(1).map((r) => String(r[idCol]));
     cacheClear_(CFG.CACHE_KEY);   // กติกาตรวจกับข้อมูลล่าสุดในชีต ไม่ใช่ cache
-    const current = readRecords_();
+    let current = readRecords_();
     const yymmdd = Utilities.formatDate(new Date(), tz_(), 'yyMMdd');
     const updates = [], appends = [], saved = [];
     recs.forEach((rec, i) => {
@@ -598,6 +494,8 @@ function saveMany_(u, inputs) {
       const old = id ? rowsToRecords_([values[0], values[at]])[0] : null;
       if (old && !canEditRecord_(u, old)) throw new Error(pre + 'แก้ไขได้เฉพาะรายการของตัวเอง');
       try { beforeSave_(rec, { records: current, id: id, old: old, user: me_(u) }); } catch (e) { throw new Error(pre + e.message); }
+      // แถวที่ผ่านแล้วในชุดเดียวกันนับเป็นข้อมูลล่าสุดด้วย (กันวันซ้ำภายในชุด)
+      current = current.filter((r) => r.id !== id).concat([Object.assign({}, rec, { id: id || 'new-' + i })]);
       if (id) {
         updates.push({ row: at + 1, rec: Object.assign({}, rec, { id: id, createdBy: old.createdBy, createdAt: old.createdAt, updatedBy: u.username, updatedAt: stamp }) });
         saved.push(['แก้ไข', id, rec]);
@@ -626,31 +524,9 @@ function saveRecord(token, input, opts) {
   return getData(token, opts);
 }
 
-// เพิ่มใบสั่งขายหลายบรรทัด หรือแก้หลายรายการพร้อมกัน
+// บันทึกยอดหลายประเภทของวันเดียวกันพร้อมกัน (E-Bike + E-Motor)
 function saveRecords(token, inputs, opts) {
   const u = auth_(token, 'saveRecords');
-  saveMany_(u, inputs);
-  return getData(token, opts);
-}
-
-// อัปเดตเฉพาะช่องที่ส่งมา (เช่น วันที่ส่งออก/สถานะ) ให้หลายรายการ — อ่านค่าล่าสุดจากชีตก่อนรวม
-const BULK_KEYS_ = ['shipDate', 'status', 'doneDate', 'reason', 'note', 'dueDate'];
-function bulkUpdate(token, ids, patch, opts) {
-  const u = auth_(token, 'bulkUpdate');
-  if (!Array.isArray(ids) || !ids.length) throw new Error('ยังไม่ได้เลือกรายการ');
-  patch = patch || {};
-  const keys = Object.keys(patch).filter((k) => BULK_KEYS_.indexOf(k) >= 0);
-  if (!keys.length) throw new Error('ไม่มีข้อมูลที่จะอัปเดต');
-  cacheClear_(CFG.CACHE_KEY);
-  const byId = {};
-  readRecords_().forEach((r) => { byId[r.id] = r; });
-  const inputs = ids.map((id) => {
-    const r = byId[String(id)];
-    if (!r) throw new Error('ไม่พบรายการ ' + id + ' (อาจถูกลบไปแล้ว)');
-    const x = Object.assign({}, r);
-    keys.forEach((k) => { x[k] = patch[k]; });
-    return x;
-  });
   saveMany_(u, inputs);
   return getData(token, opts);
 }
@@ -744,11 +620,11 @@ function include_(name) {
 
 // โค้ดที่หน้าเว็บใช้ร่วมกับเซิร์ฟเวอร์
 function sharedClientCode_() {
-  return [summarize_, sortRecords_, addDays_, shipTarget_, buildDashboard_, groupOrders_].map((f) => f.toString()).join('\n');
+  return [sortRecords_, addDays_, parseReasons_, dailyReport_].map((f) => f.toString()).join('\n');
 }
 
 // ฟังก์ชันที่เรียกผ่าน doPost ได้ (args ตามลำดับพารามิเตอร์)
-const API_ = { login: login, logout: logout, changePin: changePin, getData: getData, getHistory: getHistory, saveRecord: saveRecord, saveRecords: saveRecords, bulkUpdate: bulkUpdate, deleteRecord: deleteRecord, listUsers: listUsers, saveUser: saveUser, deleteUser: deleteUser };
+const API_ = { login: login, logout: logout, changePin: changePin, getData: getData, getHistory: getHistory, saveRecord: saveRecord, saveRecords: saveRecords, deleteRecord: deleteRecord, listUsers: listUsers, saveUser: saveUser, deleteUser: deleteUser };
 
 // POST จากหน้าเว็บบน GitHub Pages: body = {action, args} (text/plain JSON กัน CORS preflight)
 // ทุก action ยกเว้น login/logout ต้องมี token จาก login (auth_) · ถ้าภายหลังย้ายไปอยู่หลัง Worker proxy
