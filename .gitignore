@@ -1,0 +1,32 @@
+# ---- ข้อมูลลูกค้า / ไฟล์งานจริง (ห้าม commit) ----
+*.xlsx
+*.xls
+*.csv
+!**/fixtures/*.csv
+preview/
+
+# ---- key / ความลับ ----
+.env
+.env.*
+!.env.example
+.clasprc.json
+*service-account*.json
+*-key.json
+credentials*.json
+
+# ---- build / dependency ----
+node_modules/
+dist/
+.next/
+out/
+.wrangler/
+.vercel/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# ---- ระบบ ----
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

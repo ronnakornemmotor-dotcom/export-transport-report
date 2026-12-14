@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<?!= include_('Styles') ?>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<!-- ไอคอน (เส้น 24px) — ใช้ <svg class="i"><use href="#i-ชื่อ"/></svg> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-check-c" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-x-c" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+</svg>
+
+<div class="loading" id="loading" hidden></div>
+
+<!-- หน้า login -->
+<section id="vLogin" class="card login" hidden>
+  <img src="<?!= include_('Logo') ?>" alt="EM">
+  <h1>รายงานส่งออกขนส่ง</h1>
+  <div class="muted">เข้าสู่ระบบด้วยชื่อผู้ใช้และ PIN ของคุณ</div>
+  <form id="fLogin">
+    <label class="f"><span>ชื่อผู้ใช้</span><input name="username" autocomplete="username" autocapitalize="none" required></label>
+    <label class="f"><span>PIN</span><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+    <div class="err" id="loginErr"></div>
+    <button class="btn primary">เข้าสู่ระบบ</button>
+  </form>
+</section>
+
+<!-- แอปหลัก -->
+<div id="vApp" hidden>
+  <header class="bar"><div class="wrap">
+    <div class="brand"><img src="<?!= include_('Logo') ?>" alt="EM"><span class="t" id="appTitle"></span></div>
+    <nav class="tabs" id="tabs">
+      <button data-go="dash"><svg class="i"><use href="#i-dash"/></svg>ภาพรวม</button>
+      <button data-go="orders"><svg class="i"><use href="#i-list"/></svg>ใบสั่งขาย</button>
+      <button data-go="timeline"><svg class="i"><use href="#i-history"/></svg>ไทม์ไลน์</button>
+      <button data-go="users" class="adm"><svg class="i"><use href="#i-users"/></svg>ผู้ใช้</button>
+    </nav>
+    <button class="userbtn" id="btnMenu" aria-label="เมนูผู้ใช้"><span class="avatar" id="avatar"></span><span class="nm"><b id="whoName"></b><br><span class="muted" id="whoRole"></span></span></button>
+  </div></header>
+  <div class="menu" id="menu" hidden>
+    <button id="miRefresh"><svg class="i"><use href="#i-refresh"/></svg>โหลดข้อมูลใหม่</button>
+    <button id="miPin"><svg class="i"><use href="#i-key"/></svg>เปลี่ยน PIN</button>
+    <button id="miLogout" class="danger"><svg class="i"><use href="#i-logout"/></svg>ออกจากระบบ</button>
+  </div>
+
+  <div class="wrap">
+    <div class="filters" id="filters">
+      <div class="ttl" id="viewTitle">ภาพรวม</div>
+      <label class="ctl" title="ช่วงเวลา"><svg class="i sm"><use href="#i-cal"/></svg>
+        <select id="fPeriod" aria-label="ช่วงเวลา">
+          <option value="month">เดือนนี้</option><option value="prev">เดือนก่อน</option><option value="d7">7 วันล่าสุด</option>
+          <option value="d30">30 วันล่าสุด</option><option value="custom">กำหนดเอง</option>
+        </select></label>
+      <span class="ctl" id="customRange" hidden><input type="date" id="fFrom" aria-label="ตั้งแต่"><span class="muted">ถึง</span><input type="date" id="fTo" aria-label="ถึง"></span>
+      <label class="ctl"><svg class="i sm"><use href="#i-filter"/></svg><select id="fChannel" aria-label="ช่องทาง"><option value="">ทุกช่องทาง</option></select></label>
+      <label class="ctl"><svg class="i sm"><use href="#i-box"/></svg><select id="fType" aria-label="ประเภทสินค้า"><option value="">ทุกประเภท</option></select></label>
+      <div class="range-note" id="rangeNote"></div>
+    </div>
+  </div>
+
+  <!-- ภาพรวม -->
+  <main class="wrap view" id="vDash">
+    <div class="kpis" id="kpis"></div>
+    <div class="dash">
+      <section class="card panel">
+        <h2><svg class="i"><use href="#i-truck"/></svg>แจ้งเบิก และ ส่งออก รายวัน</h2>
+        <div class="sub">จำนวนคัน · เส้น = ยอดค้างส่งสิ้นวัน · คลิกแท่งเพื่อดูไทม์ไลน์ของวันนั้น</div>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>แจ้งเบิก</span><span><i style="background:var(--series-2)"></i>ส่งออก</span><span><i class="ln" style="background:var(--series-ref)"></i>ค้างส่งสิ้นวัน</span></div>
+        <div class="chart-box"><canvas id="chDaily" aria-label="กราฟแจ้งเบิกและส่งออกรายวัน" role="img"></canvas></div>
+      </section>
+      <section class="card panel">
+        <h2><svg class="i"><use href="#i-target"/></svg>ส่งทันกำหนด แยกประเภท</h2>
+        <div class="sub">กำหนดส่ง = วันลูกค้านัดรับ ถ้าไม่มี = วันแจ้งเบิก + 1 วัน</div>
+        <div class="seg" id="segType"></div>
+        <h2 style="margin-top:20px"><svg class="i"><use href="#i-filter"/></svg>แยกช่องทาง</h2>
+        <div class="seg" id="segChannel" style="margin-top:12px"></div>
+      </section>
+      <section class="card panel">
+        <h2><svg class="i"><use href="#i-alert"/></svg>เหตุผลที่ส่งล่าช้า / ไม่สำเร็จ</h2>
+        <div class="sub">จำนวนคันที่ส่งเกินกำหนด หรือสถานะไม่สำเร็จ</div>
+        <div class="chart-box sm"><canvas id="chReason" aria-label="กราฟเหตุผลที่ส่งล่าช้า" role="img"></canvas></div>
+      </section>
+      <section class="card panel">
+        <h2><svg class="i"><use href="#i-box"/></svg>รุ่นที่ค้างส่งมากที่สุด</h2>
+        <div class="sub">ยังไม่มีวันที่ส่งออก ณ สิ้นช่วงที่เลือก</div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>รุ่น / สินค้า</th><th class="r">ค้าง (คัน)</th></tr></thead><tbody id="topPending"></tbody></table></div>
+      </section>
+      <section class="card panel span2">
+        <details class="more" id="dailyMore"><summary><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-table"/></svg>ตารางรายวัน (แบบรายงานเดิม)</summary>
+          <div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>วันที่</th><th class="r">แจ้งเบิก</th><th class="r">ส่งออก</th><th class="r">ส่งทันกำหนด</th><th class="r">% ส่งทัน</th><th class="r">ค้างส่งสิ้นวัน</th></tr></thead><tbody id="dailyTbl"></tbody></table></div>
+        </details>
+      </section>
+    </div>
+    <div class="muted" id="updated"></div>
+  </main>
+
+  <!-- ใบสั่งขาย -->
+  <main class="wrap view" id="vOrders" hidden>
+    <div class="toolbar">
+      <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" type="search" placeholder="ค้นหา SO, ลูกค้า, สถานที่ส่ง, รุ่น"></div>
+      <button class="btn" id="btnCsv"><svg class="i"><use href="#i-download"/></svg>ส่งออก CSV</button>
+      <button class="btn primary" id="btnNewOrder"><svg class="i"><use href="#i-plus"/></svg>เพิ่มใบสั่งขาย</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="card" style="margin-top:12px"><div class="tbl-wrap">
+      <table class="tbl orders"><thead><tr>
+        <th style="width:36px"><input type="checkbox" id="chkAll" aria-label="เลือกทั้งหมด"></th>
+        <th>เลขที่ SO</th><th>วันที่แจ้งเบิก</th><th>ช่องทาง</th><th>ลูกค้า / สถานที่ส่ง</th><th class="r">จำนวน</th><th>วันที่ส่งออก</th><th>สถานะ</th>
+      </tr></thead><tbody id="orders"></tbody></table>
+    </div></div>
+    <div class="muted" id="ordersMore" style="margin-top:8px"></div>
+    <div class="bulkbar" id="bulkbar" hidden>
+      <span id="bulkTxt"></span><span class="grow"></span>
+      <button class="btn ghost" id="btnBulkClear" style="color:inherit">ยกเลิกเลือก</button>
+      <button class="btn primary" id="btnBulk"><svg class="i"><use href="#i-truck"/></svg>อัปเดตการส่ง</button>
+    </div>
+  </main>
+
+  <!-- ไทม์ไลน์ -->
+  <main class="wrap view" id="vTimeline" hidden>
+    <div class="toolbar"><div class="chips" id="tlChips"></div></div>
+    <div class="card panel" id="timeline"></div>
+  </main>
+
+  <!-- ผู้ใช้ -->
+  <main class="wrap view" id="vUsers" hidden>
+    <div class="toolbar"><span class="muted" style="flex:1">ผู้ใช้ที่เข้าระบบได้ · คลิกแถวเพื่อแก้ไขหรือตั้ง PIN ใหม่</span><button class="btn primary" id="btnAddUser"><svg class="i"><use href="#i-plus"/></svg>เพิ่มผู้ใช้</button></div>
+    <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Username</th><th>ชื่อ</th><th>สิทธิ์</th><th>สถานะ</th></tr></thead><tbody id="users"></tbody></table></div></div>
+  </main>
+
+  <nav class="bottom" id="bottomNav">
+    <button data-go="dash"><svg class="i"><use href="#i-dash"/></svg>ภาพรวม</button>
+    <button data-go="orders"><svg class="i"><use href="#i-list"/></svg>ใบสั่งขาย</button>
+    <button data-go="timeline"><svg class="i"><use href="#i-history"/></svg>ไทม์ไลน์</button>
+    <button data-go="users" class="adm"><svg class="i"><use href="#i-users"/></svg>ผู้ใช้</button>
+  </nav>
+</div>
+
+<!-- รายละเอียดใบสั่งขาย -->
+<dialog id="dDetail" class="drawer">
+  <div class="hd"><div class="t"><div class="muted" id="dtSub"></div><h3 id="dtTitle"></h3></div><button class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="bd" id="dtBody"></div>
+  <div class="ft" id="dtFoot">
+    <button class="btn" id="btnEditOrder"><svg class="i"><use href="#i-edit"/></svg>แก้ไขใบสั่งขาย</button><span class="grow"></span>
+    <button class="btn primary" id="btnShipOrder"><svg class="i"><use href="#i-truck"/></svg>อัปเดตการส่งทั้งใบ</button>
+  </div>
+</dialog>
+
+<!-- เพิ่ม/แก้ใบสั่งขาย (หลายบรรทัด) -->
+<dialog id="dOrder" class="wide"><form id="fOrder" method="dialog">
+  <div class="hd"><div class="t"><h3 id="ordTitle">เพิ่มใบสั่งขาย</h3><div class="muted">ช่องที่มี * ต้องกรอก · 1 บรรทัด = สินค้า 1 รุ่น</div></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="bd">
+    <div class="sec"><svg class="i sm"><use href="#i-inbox"/></svg>ข้อมูลใบสั่งขาย</div>
+    <div class="grid2" id="ordHead"></div>
+    <div class="sec"><svg class="i sm"><use href="#i-box"/></svg>รายการสินค้า</div>
+    <div class="lines-ed" id="ordLines"></div>
+    <button type="button" class="btn" id="btnAddLine" style="margin-top:10px"><svg class="i"><use href="#i-plus"/></svg>เพิ่มบรรทัด</button>
+    <div class="err" id="ordErr"></div>
+  </div>
+  <div class="ft"><span class="grow"></span><button type="button" class="btn" data-close>ยกเลิก</button><button class="btn primary" id="btnSaveOrder"><svg class="i"><use href="#i-check"/></svg>บันทึก</button></div>
+  <datalist id="dlCustomer"></datalist><datalist id="dlModel"></datalist><datalist id="dlShipTo"></datalist>
+</form></dialog>
+
+<!-- อัปเดตการส่ง (หลายรายการ) -->
+<dialog id="dBulk"><form id="fBulk" method="dialog">
+  <div class="hd"><div class="t"><h3>อัปเดตการส่ง</h3><div class="muted" id="bulkSub"></div></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="bd">
+    <div class="presets">
+      <button type="button" class="btn" data-preset="ship"><svg class="i"><use href="#i-truck"/></svg>ส่งออกวันนี้</button>
+      <button type="button" class="btn" data-preset="done"><svg class="i"><use href="#i-check-c"/></svg>ถึงลูกค้าวันนี้</button>
+    </div>
+    <div class="grid2">
+      <label class="f"><span>วันที่ส่งออก</span><input type="date" name="shipDate"></label>
+      <label class="f"><span>สถานะ</span><select name="status"></select></label>
+      <label class="f"><span>วันที่ถึงลูกค้า</span><input type="date" name="doneDate"></label>
+      <label class="f"><span>เหตุผลที่ล่าช้า / ไม่สำเร็จ</span><select name="reason"></select></label>
+    </div>
+    <label class="f" style="margin-top:12px"><span>หมายเหตุ (เว้นว่าง = ไม่เปลี่ยน)</span><textarea name="note"></textarea></label>
+    <p class="muted">ช่องที่เว้นว่าง หรือเลือก "ไม่เปลี่ยน" จะคงค่าเดิมของแต่ละรายการ</p>
+    <div class="err" id="bulkErr"></div>
+  </div>
+  <div class="ft"><span class="grow"></span><button type="button" class="btn" data-close>ยกเลิก</button><button class="btn primary" id="btnSaveBulk"><svg class="i"><use href="#i-check"/></svg>บันทึก</button></div>
+</form></dialog>
+
+<!-- แก้ไขรายการเดียว (ฟอร์มสร้างจาก APP.FIELDS) -->
+<dialog id="dRec"><form id="fRec" method="dialog">
+  <div class="hd"><div class="t"><h3 id="recTitle"></h3></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="bd"><div class="grid2" id="recFields"></div><div id="recMeta"></div><div class="err" id="recErr"></div></div>
+  <div class="ft">
+    <button type="button" class="btn danger" id="btnDel" hidden><svg class="i"><use href="#i-trash"/></svg>ลบรายการ</button><span class="grow"></span>
+    <button type="button" class="btn" data-close>ปิด</button>
+    <button class="btn primary" id="btnSave"><svg class="i"><use href="#i-check"/></svg>บันทึก</button>
+  </div>
+</form></dialog>
+
+<!-- ฟอร์มผู้ใช้ -->
+<dialog id="dUser"><form id="fUser" method="dialog">
+  <div class="hd"><div class="t"><h3 id="userTitle">ผู้ใช้</h3></div></div>
+  <div class="bd" style="display:grid;gap:12px">
+    <label class="f"><span>Username (a-z 0-9 . _ -)</span><input name="username" required autocapitalize="none"></label>
+    <label class="f"><span>ชื่อ-สกุล</span><input name="name" required></label>
+    <label class="f"><span>สิทธิ์</span><select name="role" id="roleSel"></select></label>
+    <label class="f"><span>PIN ชั่วคราว (4–6 หลัก) — เว้นว่างถ้าไม่เปลี่ยน · ผู้ใช้ต้องเปลี่ยนตอน login</span><input name="pin" inputmode="numeric" autocomplete="off"></label>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="active" checked style="width:18px;height:18px;accent-color:var(--brand)"> ใช้งานอยู่</label>
+    <div class="err" id="userErr"></div>
+  </div>
+  <div class="ft">
+    <button type="button" class="btn danger" id="btnDelUser" hidden><svg class="i"><use href="#i-trash"/></svg>ลบผู้ใช้</button><span class="grow"></span>
+    <button type="button" class="btn" data-close>ปิด</button>
+    <button class="btn primary">บันทึก</button>
+  </div>
+</form></dialog>
+
+<!-- เปลี่ยน PIN -->
+<dialog id="dPin"><form id="fPin" method="dialog">
+  <div class="hd"><div class="t"><h3>เปลี่ยน PIN</h3><div class="muted" id="pinNote"></div></div></div>
+  <div class="bd" style="display:grid;gap:12px">
+    <label class="f"><span>PIN เดิม</span><input name="old" type="password" inputmode="numeric" required></label>
+    <label class="f"><span>PIN ใหม่ (ตัวเลข 4–6 หลัก)</span><input name="pin" type="password" inputmode="numeric" required></label>
+    <label class="f"><span>ยืนยัน PIN ใหม่</span><input name="again" type="password" inputmode="numeric" required></label>
+    <div class="err" id="pinErr"></div>
+  </div>
+  <div class="ft"><button type="button" class="btn" data-close id="pinClose">ปิด</button><button class="btn primary">บันทึก</button></div>
+</form></dialog>
+
+<script>
+<?!= sharedClientCode_() ?>
+</script>
+<script>
+window.API_URL = window.API_URL || '';
+</script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const icon = (n, cls) => '<svg class="i' + (cls ? ' ' + cls : '') + '"><use href="#i-' + n + '"/></svg>';
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
+  };
+  const todayStr = () => new Date().toLocaleDateString('sv-SE');   // YYYY-MM-DD ตามเวลาเครื่อง
+
+  // ---------- เรียกเซิร์ฟเวอร์: ใน Apps Script ใช้ google.script.run · บน GitHub Pages / serve.js ใช้ POST ไป API_URL
+  const IN_GAS = !!(window.google && google.script && google.script.run);
+  let pending = 0;
+  function spin(d) { pending += d; $('loading').hidden = pending <= 0; }
+  function api(name, ...args) {
+    spin(1);
+    const p = IN_GAS
+      ? new Promise((resolve, reject) => {
+        google.script.run.withSuccessHandler(resolve).withFailureHandler((e) => reject(new Error(e && e.message ? e.message : e)))[name](...args);
+      })
+      : fetch(window.API_URL || '/api', { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: name, args: args }) })
+        .then((r) => r.json().catch(() => { throw new Error('เซิร์ฟเวอร์ตอบ ' + r.status); }))
+        .then((j) => { if (!j.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด'); return j.data; },
+          (e) => { throw new Error(e.message === 'Failed to fetch' ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจอินเทอร์เน็ต' : e.message); });
+    return p.finally(() => spin(-1));
+  }
+
+  let TOKEN = store.get('token');
+  let D = null;              // ผลจาก getData
+  let VIEW = store.get('view') || 'dash';
+  let ST_FILTER = '';        // กรองสถานะในหน้าใบสั่งขาย
+  let TL_FILTER = '';        // กรองเหตุการณ์ในไทม์ไลน์
+  let SEL = new Set();       // SO ที่เลือก
+  let CUR_SO = null;         // SO ที่เปิดรายละเอียด
+  let EDIT = null;           // รายการที่แก้ใน dRec
+  let ORDER_EDIT = null;     // ใบสั่งขายที่แก้ใน dOrder (null = เพิ่มใหม่)
+  let BULK_IDS = [];
+  let EDIT_USER = null;
+  const charts = {};
+
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.innerHTML = icon('check-c') + '<span></span>'; t.lastChild.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+  function busy(btn, on) { if (btn) btn.disabled = on; }
+  function onAuthError(e) {
+    if (/SESSION/.test(e.message)) { signOut(true); return true; }
+    if (/เปลี่ยน PIN/.test(e.message)) { openPin(true); return true; }
+    return false;
+  }
+
+  // ---------- รูปแบบตัวเลข/วันที่
+  const n0 = (v) => (Number(v) || 0).toLocaleString('th-TH');
+  const pct = (v) => (v == null ? '–' : (v * 100).toLocaleString('th-TH', { maximumFractionDigits: 1 }) + '%');
+  const dShort = (v) => { if (!v) return ''; const d = new Date(v + 'T00:00:00'); return isNaN(d) ? v : d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }); };
+  const dDay = (v) => new Date(v + 'T00:00:00').toLocaleDateString('th-TH', { weekday: 'short' });
+  const dLong = (v) => new Date(v + 'T00:00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+  const field = (k) => D.app.fields.filter((f) => f.key === k)[0];
+  const tone = (v) => D.app.tone[v] || (v === D.app.done ? 'ok' : 'warn');
+  const stIcon = { 'รอส่ง': 'inbox', 'ระหว่างขนส่ง': 'truck', 'ส่งสำเร็จ': 'check-c', 'ไม่สำเร็จ': 'x-c', 'ยกเลิก': 'x' };
+  const tag = (s) => s ? '<span class="tag ' + tone(s) + '">' + icon(stIcon[s] || 'box') + esc(s) + '</span>' : '';
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  // ---------- login
+  function showLogin() { $('vApp').hidden = true; $('vLogin').hidden = false; }
+  $('fLogin').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = ev.target, btn = f.querySelector('button');
+    busy(btn, true); $('loginErr').textContent = '';
+    api('login', f.username.value, f.pin.value)
+      .then((r) => { TOKEN = r.token; store.set('token', TOKEN); f.pin.value = ''; if (r.me.mustChangePin) { enterApp(); openPin(true); } else load(); })
+      .catch((e) => { $('loginErr').textContent = e.message; })
+      .finally(() => busy(btn, false));
+  });
+  function signOut(expired) {
+    if (TOKEN && !expired) api('logout', TOKEN).catch(() => {});
+    TOKEN = null; store.set('token', null); D = null;
+    if (expired) toast('หมดเวลาใช้งาน กรุณาเข้าสู่ระบบใหม่');
+    showLogin();
+  }
+
+  // ---------- ช่วงเวลา
+  function period() {
+    const t = todayStr(), p = $('fPeriod').value;
+    const [y, m] = t.split('-').map(Number);
+    const ymd = (yy, mm, dd) => new Date(Date.UTC(yy, mm - 1, dd)).toISOString().slice(0, 10);
+    if (p === 'prev') return { from: ymd(y, m - 1, 1), to: ymd(y, m, 0) };
+    if (p === 'd7') return { from: addDays_(t, -6), to: t };
+    if (p === 'd30') return { from: addDays_(t, -29), to: t };
+    if (p === 'custom') {
+      const from = $('fFrom').value || ymd(y, m, 1), to = $('fTo').value || t;
+      return from <= to ? { from: from, to: to } : { from: to, to: from };
+    }
+    return { from: ymd(y, m, 1), to: ymd(y, m + 1, 0) };
+  }
+  const OPTS = () => period();
+
+  // ---------- โหลดข้อมูล
+  function enterApp() { $('vLogin').hidden = true; $('vApp').hidden = false; }
+  function load() {
+    return api('getData', TOKEN, OPTS()).then(setData).catch((e) => { if (!onAuthError(e)) toast(e.message); });
+  }
+  function setData(d) {
+    D = d; enterApp();
+    if (!$('fChannel').options[1]) {
+      field('channel').options.forEach((o) => $('fChannel').add(new Option(o, o)));
+      field('ptype').options.forEach((o) => $('fType').add(new Option(o, o)));
+      $('fChannel').value = store.get('fChannel') || ''; $('fType').value = store.get('fType') || '';
+    }
+    render();
+    if (CUR_SO && $('dDetail').open) openDetail(CUR_SO);
+  }
+  // รายการหลังกรองช่องทาง/ประเภท
+  function rows() {
+    const ch = $('fChannel').value, ty = $('fType').value;
+    return D.records.filter((r) => (!ch || r.channel === ch) && (!ty || r.ptype === ty));
+  }
+
+  function render() {
+    document.title = D.app.name;
+    $('appTitle').textContent = D.app.name;
+    $('whoName').textContent = D.me.name;
+    $('whoRole').textContent = D.me.roleName;
+    $('avatar').textContent = (D.me.name || D.me.username).trim().slice(0, 1).toUpperCase();
+    document.querySelectorAll('.adm').forEach((b) => { b.hidden = !D.can.listUsers; });
+    $('btnNewOrder').hidden = !D.can.saveRecords;
+    $('btnEditOrder').hidden = !D.can.saveRecords;
+    $('btnShipOrder').hidden = !D.can.bulkUpdate;
+    const r = D.range;
+    $('rangeNote').textContent = dLong(r.from) + ' – ' + dLong(r.to) + ' · ข้อมูล ณ ' + dShort(D.updated.slice(0, 10)) + ' ' + D.updated.slice(11, 16) + ' น.';
+    showView(VIEW, true);
+  }
+
+  // ---------- เปลี่ยนหน้า
+  const TITLES = { dash: 'ภาพรวม', orders: 'ใบสั่งขาย', timeline: 'ไทม์ไลน์การส่ง', users: 'จัดการผู้ใช้' };
+  function showView(name, noLoad) {
+    if (name === 'users' && D && !D.can.listUsers) name = 'dash';
+    VIEW = name; store.set('view', name);
+    $('vDash').hidden = name !== 'dash'; $('vOrders').hidden = name !== 'orders';
+    $('vTimeline').hidden = name !== 'timeline'; $('vUsers').hidden = name !== 'users';
+    $('viewTitle').textContent = TITLES[name];
+    document.querySelectorAll('[data-go]').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
+    document.querySelectorAll('#filters .ctl,#rangeNote').forEach((el) => { el.style.visibility = name === 'users' ? 'hidden' : ''; });
+    $('customRange').hidden = $('fPeriod').value !== 'custom';
+    if (!D) return;
+    if (name === 'dash') renderDash();
+    if (name === 'orders') renderOrders();
+    if (name === 'timeline') renderTimeline();
+    if (name === 'users' && !noLoad) loadUsers();
+    if (name === 'users' && noLoad) loadUsers();
+  }
+  document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { showView(b.dataset.go); window.scrollTo(0, 0); }));
+
+  $('fPeriod').addEventListener('change', () => {
+    $('customRange').hidden = $('fPeriod').value !== 'custom';
+    if ($('fPeriod').value === 'custom') { const p = D.range; $('fFrom').value = p.from; $('fTo').value = p.to; return; }
+    SEL.clear(); load();
+  });
+  ['fFrom', 'fTo'].forEach((id) => $(id).addEventListener('change', () => { if ($('fFrom').value && $('fTo').value) { SEL.clear(); load(); } }));
+  ['fChannel', 'fType'].forEach((id) => $(id).addEventListener('change', () => { store.set(id, $(id).value); SEL.clear(); showView(VIEW, true); }));
+
+  // ================================================================ ภาพรวม
+  function renderDash() {
+    const r = D.range, data = buildDashboard_(rows(), r.from, r.to, todayStr()), k = data.kpi;
+    const tile = (ic, lb, v, unit, ft, hero) => '<div class="card kpi' + (hero ? ' hero' : '') + '"><div class="lb"><span class="ic">' + icon(ic) + '</span>' + lb + '</div>' +
+      '<div class="v num">' + v + (unit ? '<small>' + unit + '</small>' : '') + '</div><div class="ft">' + ft + '</div></div>';
+    $('kpis').innerHTML = [
+      tile('target', 'ส่งทันกำหนด', pct(k.onTimePct), '', n0(k.onTime) + ' จาก ' + n0(k.ordered) + ' คัน' +
+        '<div class="bar-track"><i style="width:' + Math.round((k.onTimePct || 0) * 100) + '%"></i></div>', true),
+      tile('inbox', 'แจ้งเบิก', n0(k.ordered), 'คัน', n0(k.orders) + ' ใบสั่งขาย'),
+      tile('box', 'ค้างส่ง', n0(k.pending), 'คัน', k.overdue ? '<span class="warnline">' + icon('alert', 'sm') + 'เกินกำหนด ' + n0(k.overdue) + ' คัน</span>' : 'ไม่มีรายการเกินกำหนด'),
+      tile('truck', 'ระหว่างขนส่ง', n0(k.inTransit), 'คัน', 'ส่งสำเร็จ ' + n0(k.delivered) + ' · ไม่สำเร็จ ' + n0(k.failed)),
+      tile('timer', 'ระยะเวลาส่งเฉลี่ย', k.leadDays == null ? '–' : k.leadDays.toLocaleString('th-TH', { maximumFractionDigits: 1 }), 'วัน', 'จากวันแจ้งเบิกถึงวันส่งออก'),
+    ].join('');
+
+    const segs = (obj, colors) => Object.keys(obj).map((name, i) => {
+      const g = obj[name], p = g.ordered ? g.onTime / g.ordered : null;
+      return '<div class="row"><b><span class="dot" style="background:' + colors[i % colors.length] + '"></span>' + esc(name) + '</b><span class="pct num">' + pct(p) + '</span>' +
+        '<div class="bar-track"><i style="width:' + Math.round((p || 0) * 100) + '%;background:' + colors[i % colors.length] + '"></i></div>' +
+        '<div class="meta num">ส่งทัน ' + n0(g.onTime) + ' / แจ้งเบิก ' + n0(g.ordered) + ' คัน · ค้าง ' + n0(g.pending) + ' คัน</div></div>';
+    }).join('');
+    $('segType').innerHTML = segs(data.byType, ['var(--series-1)', 'var(--series-2)']);
+    $('segChannel').innerHTML = segs(data.byChannel, ['var(--series-1)', 'var(--series-2)', 'var(--series-3)']);
+
+    $('topPending').innerHTML = data.topPending.length ? data.topPending.map((x) => '<tr><td>' + esc(x.model) + '</td><td class="r num"><b>' + n0(x.qty) + '</b></td></tr>').join('')
+      : '<tr><td colspan="2" class="muted">ไม่มีรายการค้างส่ง</td></tr>';
+    $('dailyTbl').innerHTML = data.days.filter((d) => d.ordered || d.shipped || d.backlog).map((d) =>
+      '<tr><td>' + dDay(d.date) + ' ' + dShort(d.date) + '</td><td class="r num">' + n0(d.ordered) + '</td><td class="r num">' + n0(d.shipped) + '</td><td class="r num">' + n0(d.onTime) + '</td><td class="r num">' +
+      (d.ordered ? pct(d.onTime / d.ordered) : '–') + '</td><td class="r num">' + (d.backlog == null ? '–' : n0(d.backlog)) + '</td></tr>').join('') ||
+      '<tr><td colspan="6" class="muted">ไม่มีข้อมูลในช่วงนี้</td></tr>';
+    $('updated').textContent = '';
+    drawCharts(data);
+  }
+
+  function drawCharts(data) {
+    if (!window.Chart) { ['chDaily', 'chReason'].forEach((id) => { $(id).parentNode.innerHTML = '<div class="empty">โหลดกราฟไม่ได้ (ตรวจอินเทอร์เน็ต) · ดูตารางรายวันด้านล่างแทน</div>'; }); return; }
+    const text2 = css('--text-2'), line = css('--line'), s1 = css('--series-1'), s2 = css('--series-2'), ref = css('--series-ref'), surf = css('--surface');
+    Chart.defaults.font.family = css('--font');
+    Chart.defaults.color = text2;
+    const tip = { backgroundColor: css('--brand-deep'), titleColor: surf, bodyColor: surf, padding: 10, cornerRadius: 8, boxPadding: 4 };
+    const scales = (stack) => ({
+      x: { grid: { display: false }, border: { color: line }, ticks: { maxRotation: 0, autoSkipPadding: 8 } },
+      y: { beginAtZero: true, grid: { color: line }, border: { display: false }, ticks: { precision: 0 }, title: { display: true, text: 'คัน' } },
+    });
+    const days = data.days;
+    const cfg = {
+      data: {
+        labels: days.map((d) => Number(d.date.slice(8))),
+        datasets: [
+          { type: 'line', label: 'ค้างส่งสิ้นวัน', data: days.map((d) => d.backlog), borderColor: ref, backgroundColor: ref, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.25, order: 0, spanGaps: false },
+          { type: 'bar', label: 'แจ้งเบิก', data: days.map((d) => d.ordered), backgroundColor: s1, borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 18, order: 1 },
+          { type: 'bar', label: 'ส่งออก', data: days.map((d) => d.shipped), backgroundColor: s2, borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 18, order: 1 },
+        ],
+      },
+      options: {
+        maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false }, tooltip: Object.assign({}, tip, { callbacks: {
+          title: (it) => { const d = days[it[0].dataIndex]; return dDay(d.date) + ' ' + dLong(d.date); },
+          label: (c) => ' ' + c.dataset.label + ': ' + (c.raw == null ? '–' : n0(c.raw)) + ' คัน',
+          afterBody: (it) => { const d = days[it[0].dataIndex]; return d.ordered ? 'ส่งทันกำหนด ' + n0(d.onTime) + ' คัน (' + pct(d.onTime / d.ordered) + ')' : ''; },
+        } }) },
+        scales: scales(),
+        onClick: (ev, els) => { if (!els.length) return; TL_JUMP = days[els[0].index].date; showView('timeline'); },
+        onHover: (ev, els) => { ev.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+      },
+    };
+    if (charts.daily) charts.daily.destroy();
+    charts.daily = new Chart($('chDaily'), cfg);
+
+    const rs = Object.keys(data.reasons).map((k) => ({ k: k, v: data.reasons[k] })).sort((a, b) => b.v - a.v);
+    if (charts.reason) charts.reason.destroy();
+    if (!rs.length) { $('chReason').hidden = true; $('chReason').parentNode.dataset.empty = '1'; if (!$('reasonEmpty')) $('chReason').insertAdjacentHTML('afterend', '<div class="empty" id="reasonEmpty">' + icon('check-c') + '<br>ไม่มีรายการล่าช้าในช่วงนี้</div>'); return; }
+    $('chReason').hidden = false; if ($('reasonEmpty')) $('reasonEmpty').remove();
+    charts.reason = new Chart($('chReason'), {
+      type: 'bar',
+      data: { labels: rs.map((x) => x.k), datasets: [{ label: 'คัน', data: rs.map((x) => x.v), backgroundColor: s1, borderRadius: 4, borderSkipped: 'left', maxBarThickness: 22 }] },
+      options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: Object.assign({}, tip, { callbacks: { label: (c) => ' ' + n0(c.raw) + ' คัน' } }) },
+        scales: { x: { beginAtZero: true, grid: { color: line }, border: { display: false }, ticks: { precision: 0 } }, y: { grid: { display: false }, border: { color: line } } } },
+    });
+  }
+
+  // ================================================================ ใบสั่งขาย
+  function orderList() {
+    const q = $('q').value.trim().toLowerCase();
+    const r = D.range;
+    // หน้ารายการแสดงใบที่แจ้งเบิกในช่วง + ใบเก่าที่ยังค้าง
+    const list = groupOrders_(sortRecords_(rows(), D.app.sort));
+    return list.filter((o) => {
+      if (ST_FILTER && o.status !== ST_FILTER) return false;
+      if (!q) return true;
+      return [o.so, o.customer, o.shipTo].concat(o.lines.map((l) => l.model + ' ' + l.note)).join(' ').toLowerCase().indexOf(q) >= 0;
+    }).filter((o) => o.orderDate >= r.from || o.status === 'รอส่ง' || o.status === 'ระหว่างขนส่ง' || o.shipDate >= r.from);
+  }
+  function renderOrders() {
+    const all = groupOrders_(rows());
+    const cnt = {};
+    all.forEach((o) => { cnt[o.status] = (cnt[o.status] || 0) + 1; });
+    $('chips').innerHTML = [''].concat(field('status').options).map((s) =>
+      '<button class="chip' + (s === ST_FILTER ? ' on' : '') + '" data-f="' + esc(s) + '">' + (s ? icon(stIcon[s], 'sm') : '') + esc(s || 'ทุกสถานะ') + ' <span class="n">' + (s ? cnt[s] || 0 : all.length) + '</span></button>').join('');
+    const list = orderList();
+    const LIMIT = 300;
+    $('orders').innerHTML = list.length ? list.slice(0, LIMIT).map((o) => {
+      const late = !o.shipDate && o.status === 'รอส่ง' && todayStr() > shipTarget_(o);
+      return '<tr class="click' + (SEL.has(o.so) ? ' sel' : '') + '" data-so="' + esc(o.so) + '">' +
+        '<td class="c-chk"><input type="checkbox" data-chk="' + esc(o.so) + '"' + (SEL.has(o.so) ? ' checked' : '') + ' aria-label="เลือก ' + esc(o.so) + '"' + (D.can.bulkUpdate ? '' : ' disabled') + '></td>' +
+        '<td class="c-so"><b>' + esc(o.so) + '</b><span class="muted"> · ' + o.lines.length + ' รายการ</span></td>' +
+        '<td class="c-od">' + dShort(o.orderDate) + '</td><td class="c-ch">' + esc(o.channel) + '</td>' +
+        '<td class="c-cust"><span class="cust">' + esc(o.customer) + '</span>' + (o.shipTo ? '<span class="muted">' + esc(o.shipTo) + '</span>' : '') + '</td>' +
+        '<td class="c-qty r num"><b>' + n0(o.qty) + '</b> คัน</td><td class="c-sd">' + (dShort(o.shipDate) || '<span class="muted">–</span>') + '</td>' +
+        '<td class="c-st">' + tag(o.status) + (o.mixed ? ' <span class="tag muted">บางส่วน</span>' : '') + (late ? ' <span class="tag bad">' + icon('alert') + 'เกินกำหนด</span>' : '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="8"><div class="empty">' + icon('inbox') + '<br>ไม่มีใบสั่งขายตามเงื่อนไข</div></td></tr>';
+    $('ordersMore').textContent = list.length > LIMIT ? 'แสดง ' + LIMIT + ' จาก ' + list.length + ' ใบ ใช้ช่องค้นหาเพื่อกรอง' : list.length + ' ใบสั่งขาย · ' + n0(list.reduce((a, o) => a + o.qty, 0)) + ' คัน';
+    $('chkAll').checked = list.length > 0 && list.every((o) => SEL.has(o.so));
+    $('chkAll').disabled = !D.can.bulkUpdate;
+    renderBulkbar();
+  }
+  function renderBulkbar() {
+    const sel = groupOrders_(rows()).filter((o) => SEL.has(o.so));
+    $('bulkbar').hidden = !sel.length;
+    $('bulkTxt').textContent = 'เลือก ' + sel.length + ' ใบ · ' + sel.reduce((a, o) => a + o.lines.length, 0) + ' รายการ · ' + n0(sel.reduce((a, o) => a + o.qty, 0)) + ' คัน';
+  }
+  $('q').addEventListener('input', renderOrders);
+  $('chips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-f]'); if (!b) return; ST_FILTER = b.dataset.f; renderOrders(); });
+  $('orders').addEventListener('click', (ev) => {
+    const c = ev.target.closest('[data-chk]');
+    if (c) { c.checked ? SEL.add(c.dataset.chk) : SEL.delete(c.dataset.chk); c.closest('tr').classList.toggle('sel', c.checked); renderBulkbar(); return; }
+    if (ev.target.closest('.c-chk')) return;
+    const tr = ev.target.closest('[data-so]'); if (tr) openDetail(tr.dataset.so);
+  });
+  $('chkAll').addEventListener('change', () => { orderList().forEach((o) => { $('chkAll').checked ? SEL.add(o.so) : SEL.delete(o.so); }); renderOrders(); });
+  $('btnBulkClear').addEventListener('click', () => { SEL.clear(); renderOrders(); });
+  $('btnBulk').addEventListener('click', () => {
+    const ids = [];
+    groupOrders_(rows()).filter((o) => SEL.has(o.so)).forEach((o) => o.lines.forEach((l) => { if (l.status !== 'ยกเลิก') ids.push(l.id); }));
+    openBulk(ids, SEL.size + ' ใบสั่งขาย');
+  });
+  $('btnNewOrder').addEventListener('click', () => openOrder(null));
+
+  // ส่งออก CSV ตามที่กรองอยู่ (เปิดใน Excel ได้ภาษาไทยถูก)
+  $('btnCsv').addEventListener('click', () => {
+    const fs = D.app.fields;
+    const lines = [];
+    orderList().forEach((o) => o.lines.forEach((l) => lines.push(l)));
+    const cell = (v) => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const csv = '﻿' + [['ID'].concat(fs.map((f) => f.label)).map(cell).join(',')]
+      .concat(lines.map((l) => [l.id].concat(fs.map((f) => l[f.key])).map(cell).join(','))).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'รายงานส่งออก_' + D.range.from + '_' + D.range.to + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  // ================================================================ รายละเอียดใบสั่งขาย + ไทม์ไลน์
+  function openDetail(so) {
+    const o = groupOrders_(D.records.filter((r) => r.so === so))[0];
+    if (!o) { $('dDetail').close(); return; }
+    CUR_SO = so;
+    $('dtSub').textContent = o.channel + ' · แจ้งเบิก ' + dLong(o.orderDate);
+    $('dtTitle').innerHTML = esc(o.so) + ' ' + tag(o.status);
+    const target = shipTarget_(o);
+    const live = o.lines.filter((l) => l.status !== 'ยกเลิก');
+    const shipped = live.filter((l) => l.shipDate), done = live.filter((l) => l.status === 'ส่งสำเร็จ'), failed = live.filter((l) => l.status === 'ไม่สำเร็จ');
+    const lastDone = done.map((l) => l.doneDate).filter(Boolean).sort().pop();
+    const onTime = shipped.length && shipped.every((l) => l.shipDate <= shipTarget_(l));
+    const step = (cls, ic, t, sub) => '<div class="step ' + cls + '"><span class="c">' + icon(ic, 'sm') + '</span><b>' + t + '</b><span class="muted">' + sub + '</span></div>';
+    const qtyOf = (a) => n0(a.reduce((s, l) => s + (Number(l.qty) || 0), 0));
+    let html = '<div class="steps">' +
+      step('done', 'inbox', 'แจ้งเบิก', dShort(o.orderDate)) +
+      step(shipped.length ? 'done' : '', 'truck', 'ส่งออก', shipped.length ? dShort(o.shipDate) + (shipped.length < live.length ? ' (' + qtyOf(shipped) + '/' + qtyOf(live) + ' คัน)' : '') : 'กำหนด ' + dShort(target)) +
+      step(failed.length ? 'fail' : done.length === live.length && live.length ? 'done' : '', failed.length ? 'x-c' : 'check-c', failed.length ? 'ไม่สำเร็จ' : 'ถึงลูกค้า', failed.length ? qtyOf(failed) + ' คัน' : lastDone ? dShort(lastDone) : done.length ? 'สำเร็จ' : '–') +
+      '</div>' +
+      '<p style="text-align:center;margin:8px 0 0">' + (shipped.length ? (onTime ? '<span class="tag ok">' + icon('check') + 'ส่งทันกำหนด</span>' : '<span class="tag bad">' + icon('alert') + 'ส่งเกินกำหนด</span>')
+        : todayStr() > target ? '<span class="tag bad">' + icon('alert') + 'เกินกำหนดส่ง ' + dShort(target) + '</span>' : '<span class="tag info">' + icon('cal') + 'กำหนดส่ง ' + dShort(target) + '</span>') + '</p>';
+    html += '<div class="sec">' + icon('pin', 'sm') + 'ข้อมูลใบสั่งขาย</div><div class="facts">' +
+      [['ลูกค้า', o.customer], ['สถานที่ส่ง', o.shipTo || '–'], ['ช่องทาง', o.channel], ['ลูกค้านัดรับ', o.dueDate ? dLong(o.dueDate) : '–'], ['รวม', n0(o.qty) + ' คัน' + (o.amount ? ' · ' + n0(o.amount) + ' บาท' : '')]]
+        .map((x) => '<div><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b></div>').join('') + '</div>';
+    html += '<div class="sec">' + icon('box', 'sm') + 'รายการสินค้า (' + o.lines.length + ')</div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>รุ่น / สินค้า</th><th class="r">จำนวน</th><th>ส่งออก</th><th>สถานะ</th><th></th></tr></thead><tbody>' +
+      o.lines.map((l) => '<tr class="click" data-line="' + esc(l.id) + '"><td>' + esc(l.model) + '<span class="muted" style="display:block">' + esc(l.ptype) + (l.reason ? ' · ' + esc(l.reason) : '') + (l.note ? ' · ' + esc(l.note) : '') + '</span></td>' +
+        '<td class="r num">' + n0(l.qty) + '</td><td>' + (dShort(l.shipDate) || '–') + (l.doneDate ? '<span class="muted" style="display:block">ถึง ' + dShort(l.doneDate) + '</span>' : '') + '</td><td>' + tag(l.status) + '</td>' +
+        '<td class="r">' + icon(D.can.saveRecord ? 'edit' : 'chev', 'sm') + '</td></tr>').join('') + '</tbody></table></div>';
+    html += '<div class="sec">' + icon('history', 'sm') + 'ประวัติการแก้ไข</div><div class="hist" id="dtHist"><div class="muted">กำลังโหลด…</div></div>';
+    $('dtBody').innerHTML = html;
+    if (!$('dDetail').open) $('dDetail').showModal();
+    api('getHistory', TOKEN, o.lines.map((l) => l.id)).then((h) => renderHistory(h, o)).catch((e) => { if (!onAuthError(e)) $('dtHist').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  }
+  // ประวัติ: เทียบค่ากับครั้งก่อนของรายการเดียวกัน แล้วแสดงเฉพาะช่องที่เปลี่ยน
+  function renderHistory(h, o) {
+    if (!$('dtHist')) return;
+    const model = {};
+    o.lines.forEach((l) => { model[l.id] = l.model; });
+    const prev = {};
+    const keys = ['shipDate', 'status', 'doneDate', 'reason', 'qty', 'dueDate', 'note'];
+    const rowsH = h.map((x) => {
+      const d = x.detail || {}, p = prev[x.id];
+      let chg = '';
+      if (x.action === 'เพิ่ม') chg = 'เพิ่มรายการ ' + n0(d.qty) + ' คัน · ' + esc(d.status || '');
+      else if (x.action === 'ลบ') chg = 'ลบรายการ';
+      else if (p) chg = keys.filter((k) => String(p[k] == null ? '' : p[k]) !== String(d[k] == null ? '' : d[k]))
+        .map((k) => esc(field(k).label) + ': ' + esc(k.match(/Date$/) ? dShort(p[k]) || '–' : p[k] || '–') + ' → <b>' + esc(k.match(/Date$/) ? dShort(d[k]) || '–' : d[k] || '–') + '</b>').join(' · ') || 'บันทึก (ไม่มีช่องสำคัญเปลี่ยน)';
+      else chg = 'แก้ไข · สถานะ ' + esc(d.status || '');
+      prev[x.id] = d;
+      return { at: x.at, html: '<div class="h"><span class="dt"></span><div><b>' + esc(x.user) + '</b> <span class="muted">' + esc(x.at) + '</span><br>' +
+        '<span class="muted">' + esc(model[x.id] || x.id) + '</span><div class="chg">' + chg + '</div></div></div>' };
+    });
+    $('dtHist').innerHTML = rowsH.length ? rowsH.reverse().map((x) => x.html).join('') : '<div class="muted">ยังไม่มีประวัติในระบบ</div>';
+  }
+  $('dtBody').addEventListener('click', (ev) => { const tr = ev.target.closest('[data-line]'); if (tr) openRec(D.records.filter((r) => r.id === tr.dataset.line)[0]); });
+  $('btnEditOrder').addEventListener('click', () => { const o = groupOrders_(D.records.filter((r) => r.so === CUR_SO))[0]; if (o) openOrder(o); });
+  $('btnShipOrder').addEventListener('click', () => {
+    const o = groupOrders_(D.records.filter((r) => r.so === CUR_SO))[0];
+    if (o) openBulk(o.lines.filter((l) => l.status !== 'ยกเลิก').map((l) => l.id), o.so);
+  });
+  $('dDetail').addEventListener('close', () => { CUR_SO = null; });
+
+  // ================================================================ ไทม์ไลน์รายวัน
+  let TL_JUMP = null;
+  function renderTimeline() {
+    const r = D.range, recs = rows().filter((x) => x.status !== 'ยกเลิก');
+    const kinds = [['', 'ทั้งหมด', 'history'], ['order', 'แจ้งเบิก', 'inbox'], ['ship', 'ส่งออก', 'truck'], ['done', 'ถึงลูกค้า', 'check-c'], ['fail', 'ไม่สำเร็จ', 'x-c']];
+    $('tlChips').innerHTML = kinds.map((k) => '<button class="chip' + (k[0] === TL_FILTER ? ' on' : '') + '" data-k="' + k[0] + '">' + icon(k[2], 'sm') + k[1] + '</button>').join('');
+    // เหตุการณ์: รวมตาม (วัน, ชนิด, SO)
+    const ev = {};
+    const push = (date, kind, x) => {
+      if (!date || date < r.from || date > r.to) return;
+      const key = date + '|' + kind + '|' + x.so;
+      const e = ev[key] || (ev[key] = { date: date, kind: kind, so: x.so, customer: x.customer, shipTo: x.shipTo, channel: x.channel, qty: 0, models: {}, reasons: {} });
+      e.qty += Number(x.qty) || 0; e.models[x.model] = 1; if (x.reason) e.reasons[x.reason] = 1;
+    };
+    recs.forEach((x) => {
+      push(x.orderDate, 'order', x);
+      push(x.shipDate, 'ship', x);
+      if (x.status === 'ส่งสำเร็จ') push(x.doneDate, 'done', x);
+      if (x.status === 'ไม่สำเร็จ') push(x.doneDate || x.shipDate, 'fail', x);
+    });
+    const byDay = {};
+    Object.keys(ev).forEach((k) => { const e = ev[k]; (byDay[e.date] = byDay[e.date] || []).push(e); });
+    const label = { order: 'แจ้งเบิก', ship: 'ส่งออก', done: 'ถึงลูกค้า', fail: 'ไม่สำเร็จ' };
+    const ic = { order: 'inbox', ship: 'truck', done: 'check-c', fail: 'x-c' };
+    const rank = { order: 0, ship: 1, done: 2, fail: 3 };
+    const dash = buildDashboard_(rows(), r.from, r.to, todayStr());
+    const backlog = {};
+    dash.days.forEach((d) => { backlog[d.date] = d.backlog; });
+    const days = Object.keys(byDay).sort().reverse();
+    const html = days.map((day) => {
+      const all = byDay[day];
+      const list = all.filter((e) => !TL_FILTER || e.kind === TL_FILTER).sort((a, b) => rank[a.kind] - rank[b.kind] || b.qty - a.qty);
+      if (!list.length) return '';
+      const sum = (k) => all.filter((e) => e.kind === k).reduce((a, e) => a + e.qty, 0);
+      const pill = (k, cls) => sum(k) ? '<span class="tag ' + cls + '">' + icon(ic[k]) + label[k] + ' ' + n0(sum(k)) + ' คัน</span>' : '';
+      return '<div class="tl-day" id="tl-' + day + '"><div class="tl-date"><b>' + dShort(day) + '</b><span class="muted">' + new Date(day + 'T00:00:00').toLocaleDateString('th-TH', { weekday: 'long' }) + '</span></div><div>' +
+        '<div class="tl-sum">' + pill('order', 'muted') + pill('ship', 'info') + pill('done', 'ok') + pill('fail', 'bad') + (backlog[day] != null ? '<span class="tag warn">' + icon('box') + 'ค้างสิ้นวัน ' + n0(backlog[day]) + ' คัน</span>' : '') + '</div>' +
+        '<div class="tl-ev">' + list.map((e) => '<button class="ev k-' + e.kind + '" data-so="' + esc(e.so) + '"><span class="ico">' + icon(ic[e.kind]) + '</span>' +
+          '<span class="tx"><b>' + esc(e.so) + '</b> · ' + label[e.kind] + ' <span class="muted">' + esc(e.customer) + (e.shipTo ? ' → ' + esc(e.shipTo) : '') + ' · ' + esc(Object.keys(e.models).join(', ')) +
+          (Object.keys(e.reasons).length ? ' · ' + esc(Object.keys(e.reasons).join(', ')) : '') + '</span></span><span class="q num">' + n0(e.qty) + ' คัน</span></button>').join('') + '</div></div></div>';
+    }).join('');
+    $('timeline').innerHTML = html || '<div class="empty">' + icon('history') + '<br>ไม่มีเหตุการณ์ในช่วงนี้</div>';
+    if (TL_JUMP) {
+      const el = $('tl-' + TL_JUMP); TL_JUMP = null;
+      if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+      else toast('วันนั้นไม่มีเหตุการณ์ตามตัวกรอง');
+    }
+  }
+  $('tlChips').addEventListener('click', (ev) => { const b = ev.target.closest('[data-k]'); if (!b) return; TL_FILTER = b.dataset.k; renderTimeline(); });
+  $('timeline').addEventListener('click', (ev) => { const b = ev.target.closest('[data-so]'); if (b) openDetail(b.dataset.so); });
+
+  // ================================================================ ฟอร์ม
+  function inputHtml(f, v, extra) {
+    const attrs = 'name="' + esc(f.key) + '"' + (f.required ? ' required' : '') + (extra || '');
+    if (f.type === 'textarea') return '<textarea ' + attrs + '>' + esc(v) + '</textarea>';
+    if (f.type === 'select') return '<select ' + attrs + '>' + (f.required ? '' : '<option value="">— ไม่ระบุ —</option>') + f.options.map((o) => '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>';
+    const list = { customer: 'dlCustomer', model: 'dlModel', shipTo: 'dlShipTo' }[f.key];
+    return '<input ' + attrs + ' type="' + (f.type === 'number' ? 'number" step="any" min="0' : f.type) + '"' + (f.type === 'number' ? ' inputmode="decimal"' : '') + (list ? ' list="' + list + '" autocomplete="off"' : '') + ' value="' + esc(v) + '">';
+  }
+  const fieldBox = (f, v, extra, cls) => '<label class="f' + (cls ? ' ' + cls : '') + '"><span>' + esc(f.label) + (f.required ? ' *' : '') + (f.unit ? ' (' + esc(f.unit) + ')' : '') + '</span>' + inputHtml(f, v, extra) + '</label>';
+  function fillDatalists() {
+    const uniq = (k) => Array.from(new Set(D.records.map((r) => r[k]).filter(Boolean))).sort();
+    $('dlCustomer').innerHTML = uniq('customer').map((x) => '<option value="' + esc(x) + '">').join('');
+    $('dlModel').innerHTML = uniq('model').map((x) => '<option value="' + esc(x) + '">').join('');
+    $('dlShipTo').innerHTML = uniq('shipTo').map((x) => '<option value="' + esc(x) + '">').join('');
+  }
+
+  // ---------- เพิ่ม/แก้ใบสั่งขาย
+  function openOrder(o) {
+    ORDER_EDIT = o;
+    fillDatalists();
+    $('ordTitle').textContent = o ? 'แก้ไขใบสั่งขาย ' + o.so : 'เพิ่มใบสั่งขาย';
+    const head = D.app.fields.filter((f) => f.group === 'order');
+    $('ordHead').innerHTML = head.map((f) => fieldBox(f, o ? o[f.key] : f.key === 'orderDate' ? todayStr() : f.type === 'select' && f.required ? f.options[0] : '', o && f.key === 'so' ? ' readonly' : '')).join('');
+    $('ordLines').innerHTML = '';
+    (o ? o.lines : [null]).forEach((l) => addLine(l));
+    $('ordErr').textContent = '';
+    $('dOrder').showModal();
+    const first = $('ordHead').querySelector(o ? '[name=customer]' : '[name=so]'); if (first) first.focus();
+  }
+  function addLine(l) {
+    const box = document.createElement('div');
+    box.className = 'line-ed'; box.dataset.id = l ? l.id : '';
+    const lf = ['ptype', 'model', 'qty', 'amount'].map(field);
+    box.innerHTML = fieldBox(lf[0], l ? l.ptype : lf[0].options[0]) + fieldBox(lf[1], l ? l.model : '', '', 'wide') + fieldBox(lf[2], l ? l.qty : '') + fieldBox(lf[3], l ? l.amount : '') +
+      '<button type="button" class="btn icon ghost" data-rm aria-label="ลบบรรทัด"' + (l ? ' hidden' : '') + '>' + icon('trash') + '</button>';
+    $('ordLines').appendChild(box);
+  }
+  $('btnAddLine').addEventListener('click', () => { addLine(null); const ls = $('ordLines').querySelectorAll('.line-ed'); ls[ls.length - 1].querySelector('[name=model]').focus(); });
+  $('ordLines').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-rm]'); if (!b) return;
+    if ($('ordLines').children.length > 1) b.closest('.line-ed').remove();
+  });
+  $('fOrder').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const head = {};
+    D.app.fields.filter((f) => f.group === 'order').forEach((f) => { head[f.key] = $('ordHead').querySelector('[name="' + f.key + '"]').value; });
+    if (!ORDER_EDIT && D.records.some((r) => r.so.toUpperCase() === head.so.trim().toUpperCase())) {
+      if (!confirm('มีเลขที่ ' + head.so + ' ในช่วงที่แสดงแล้ว ต้องการเพิ่มบรรทัดเข้าใบเดิมหรือไม่?')) return;
+    }
+    const inputs = Array.from($('ordLines').querySelectorAll('.line-ed')).map((box) => {
+      const old = box.dataset.id ? D.records.filter((r) => r.id === box.dataset.id)[0] : null;
+      const x = Object.assign({}, old || { status: 'รอส่ง' }, head);
+      ['ptype', 'model', 'qty', 'amount'].forEach((k) => { x[k] = box.querySelector('[name="' + k + '"]').value; });
+      if (old) x.id = old.id;
+      return x;
+    });
+    busy($('btnSaveOrder'), true); $('ordErr').textContent = '';
+    api('saveRecords', TOKEN, inputs, OPTS())
+      .then((d) => { $('dOrder').close(); setData(d); toast(ORDER_EDIT ? 'บันทึกการแก้ไขแล้ว' : 'เพิ่มใบสั่งขาย ' + head.so.toUpperCase() + ' แล้ว'); if (!ORDER_EDIT) openDetail(head.so.trim().toUpperCase()); })
+      .catch((e) => { if (!onAuthError(e)) $('ordErr').textContent = e.message; })
+      .finally(() => busy($('btnSaveOrder'), false));
+  });
+
+  // ---------- อัปเดตการส่งหลายรายการ
+  function openBulk(ids, what) {
+    if (!ids.length) { toast('ไม่มีรายการที่อัปเดตได้'); return; }
+    BULK_IDS = ids;
+    const f = $('fBulk'); f.reset();
+    f.status.innerHTML = '<option value="">— ไม่เปลี่ยน —</option>' + field('status').options.map((o) => '<option>' + esc(o) + '</option>').join('');
+    f.reason.innerHTML = '<option value="">— ไม่เปลี่ยน —</option>' + field('reason').options.map((o) => '<option>' + esc(o) + '</option>').join('');
+    $('bulkSub').textContent = what + ' · ' + ids.length + ' รายการ';
+    $('bulkErr').textContent = '';
+    $('dBulk').showModal();
+  }
+  $('fBulk').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-preset]'); if (!b) return;
+    const f = $('fBulk'), t = todayStr();
+    if (b.dataset.preset === 'ship') { f.shipDate.value = t; f.status.value = 'ระหว่างขนส่ง'; f.doneDate.value = ''; }
+    else { f.status.value = 'ส่งสำเร็จ'; f.doneDate.value = t; }
+  });
+  $('fBulk').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = ev.target, patch = {};
+    ['shipDate', 'status', 'doneDate', 'reason', 'note'].forEach((k) => { if (f[k].value.trim()) patch[k] = f[k].value.trim(); });
+    if (!Object.keys(patch).length) { $('bulkErr').textContent = 'ยังไม่ได้กรอกข้อมูลที่จะเปลี่ยน'; return; }
+    busy($('btnSaveBulk'), true); $('bulkErr').textContent = '';
+    api('bulkUpdate', TOKEN, BULK_IDS, patch, OPTS())
+      .then((d) => { $('dBulk').close(); SEL.clear(); setData(d); toast('อัปเดต ' + BULK_IDS.length + ' รายการแล้ว'); })
+      .catch((e) => { if (!onAuthError(e)) $('bulkErr').textContent = e.message; })
+      .finally(() => busy($('btnSaveBulk'), false));
+  });
+
+  // ---------- แก้ไขรายการเดียว (สร้างจาก APP.FIELDS)
+  function openRec(rec) {
+    EDIT = rec;
+    fillDatalists();
+    const ro = !D.can.saveRecord;
+    $('recTitle').textContent = (ro ? '' : 'แก้ไขรายการ ') + rec.so + ' · ' + rec.model;
+    $('recFields').innerHTML = D.app.fields.map((f) => fieldBox(f, rec[f.key], ro ? ' disabled' : '', f.type === 'textarea' ? '' : '')).join('');
+    $('recFields').querySelectorAll('textarea').forEach((t) => { t.closest('label').style.gridColumn = '1/-1'; });
+    $('recMeta').innerHTML = '<p class="muted">เลขที่ภายใน ' + esc(rec.id) + ' · สร้างโดย ' + esc(rec.createdBy) + ' ' + esc(rec.createdAt) + (rec.updatedBy ? ' · แก้ไขล่าสุด ' + esc(rec.updatedBy) + ' ' + esc(rec.updatedAt) : '') + '</p>';
+    $('recErr').textContent = '';
+    $('btnSave').hidden = ro;
+    $('btnDel').hidden = !D.can.deleteRecord;
+    $('dRec').showModal();
+  }
+  $('fRec').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = ev.target, data = { id: EDIT.id };
+    D.app.fields.forEach((fd) => { data[fd.key] = f.elements[fd.key].value; });
+    busy($('btnSave'), true); $('recErr').textContent = '';
+    api('saveRecord', TOKEN, data, OPTS())
+      .then((d) => { $('dRec').close(); setData(d); toast('บันทึกแล้ว'); })
+      .catch((e) => { if (!onAuthError(e)) $('recErr').textContent = e.message; })
+      .finally(() => busy($('btnSave'), false));
+  });
+  $('btnDel').addEventListener('click', () => {
+    if (!EDIT || !confirm('ลบรายการ ' + EDIT.so + ' · ' + EDIT.model + ' ?\nลบแล้วกู้คืนจากหน้าเว็บไม่ได้ (ถ้าแค่ไม่ส่งแล้ว ให้เปลี่ยนสถานะเป็น "ยกเลิก" แทน)')) return;
+    busy($('btnDel'), true);
+    api('deleteRecord', TOKEN, EDIT.id, OPTS())
+      .then((d) => { $('dRec').close(); setData(d); toast('ลบแล้ว'); })
+      .catch((e) => { if (!onAuthError(e)) $('recErr').textContent = e.message; })
+      .finally(() => busy($('btnDel'), false));
+  });
+
+  // ================================================================ ผู้ใช้ (admin)
+  let USERS = [];
+  function loadUsers() { api('listUsers', TOKEN).then(renderUsers).catch((e) => { if (!onAuthError(e)) toast(e.message); }); }
+  function renderUsers(list) {
+    USERS = list;
+    $('users').innerHTML = list.map((u) => '<tr class="click" data-u="' + esc(u.username) + '"><td><b>' + esc(u.username) + '</b></td><td>' + esc(u.name) + '</td><td>' + esc(D.app.roles[u.role] || u.role) + '</td><td>' +
+      (u.active ? '<span class="tag ok">ใช้งาน</span>' : '<span class="tag muted">ปิด</span>') + (u.mustChangePin ? ' <span class="tag warn">รอเปลี่ยน PIN</span>' : '') + '</td></tr>').join('');
+  }
+  $('users').addEventListener('click', (ev) => { const tr = ev.target.closest('[data-u]'); if (tr) openUser(USERS.filter((u) => u.username === tr.dataset.u)[0]); });
+  $('btnAddUser').addEventListener('click', () => openUser(null));
+  function openUser(u) {
+    EDIT_USER = u;
+    const f = $('fUser');
+    $('roleSel').innerHTML = Object.keys(D.app.roles).map((k) => '<option value="' + esc(k) + '">' + esc(D.app.roles[k]) + '</option>').join('');
+    f.username.value = u ? u.username : ''; f.username.readOnly = !!u;
+    f.name.value = u ? u.name : ''; f.role.value = u ? u.role : 'staff'; f.pin.value = ''; f.active.checked = u ? u.active : true;
+    f.pin.required = !u;
+    $('userTitle').textContent = u ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้';
+    $('btnDelUser').hidden = !u || u.username === D.me.username;
+    $('userErr').textContent = '';
+    $('dUser').showModal();
+  }
+  $('fUser').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    api('saveUser', TOKEN, { username: f.username.value, name: f.name.value, role: f.role.value, pin: f.pin.value, active: f.active.checked })
+      .then((list) => { renderUsers(list); $('dUser').close(); toast('บันทึกผู้ใช้แล้ว'); })
+      .catch((e) => { if (!onAuthError(e)) $('userErr').textContent = e.message; });
+  });
+  $('btnDelUser').addEventListener('click', () => {
+    if (!EDIT_USER || !confirm('ลบผู้ใช้ ' + EDIT_USER.username + ' ?')) return;
+    api('deleteUser', TOKEN, EDIT_USER.username)
+      .then((list) => { renderUsers(list); $('dUser').close(); toast('ลบผู้ใช้แล้ว'); })
+      .catch((e) => { $('userErr').textContent = e.message; });
+  });
+
+  // ---------- เปลี่ยน PIN
+  function openPin(forced) {
+    const f = $('fPin'); f.reset();
+    $('pinNote').textContent = forced ? 'ต้องเปลี่ยน PIN ก่อนใช้งานครั้งแรก (หรือหลังผู้ดูแลตั้ง PIN ให้)' : '';
+    $('pinClose').hidden = !!forced;
+    $('pinErr').textContent = '';
+    $('dPin').dataset.forced = forced ? '1' : '';
+    if (!$('dPin').open) $('dPin').showModal();
+  }
+  $('dPin').addEventListener('cancel', (ev) => { if ($('dPin').dataset.forced) ev.preventDefault(); });
+  $('fPin').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = ev.target;
+    if (f.pin.value !== f.again.value) { $('pinErr').textContent = 'PIN ใหม่ทั้งสองช่องไม่ตรงกัน'; return; }
+    api('changePin', TOKEN, f.old.value, f.pin.value)
+      .then(() => { $('dPin').dataset.forced = ''; $('dPin').close(); toast('เปลี่ยน PIN แล้ว'); load(); })
+      .catch((e) => { if (/SESSION/.test(e.message)) signOut(true); else $('pinErr').textContent = e.message; });
+  });
+
+  // ---------- เมนู / ปุ่มปิด dialog
+  $('btnMenu').addEventListener('click', (ev) => { ev.stopPropagation(); $('menu').hidden = !$('menu').hidden; });
+  document.addEventListener('click', () => { $('menu').hidden = true; });
+  $('miPin').addEventListener('click', () => openPin(false));
+  $('miRefresh').addEventListener('click', () => load().then(() => toast('โหลดข้อมูลใหม่แล้ว')));
+  $('miLogout').addEventListener('click', () => signOut(false));
+  document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+  // คลิกพื้นหลังของ drawer = ปิด
+  $('dDetail').addEventListener('click', (ev) => { if (ev.target === $('dDetail')) $('dDetail').close(); });
+  // เปลี่ยนโหมดสว่าง/มืดของเครื่อง → วาดกราฟใหม่ด้วยสีของโหมดนั้น
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (D && VIEW === 'dash') renderDash(); });
+
+  if (TOKEN) load(); else showLogin();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# ส่งโค้ด apps-script/ ขึ้น Apps Script และอัปเดต Deployment เดิม (URL /exec ไม่เปลี่ยน) เมื่อ push เข้า main
+# ต้องมี .clasp.json (scriptId + rootDir) ใน repo และ secrets:
+#   CLASPRC_JSON       เนื้อหาไฟล์ ~/.clasprc.json หลังรัน `npx @google/clasp@2.4.2 login` ในเครื่อง
+#   GAS_DEPLOYMENT_ID  Apps Script → Deploy → Manage deployments → Deployment ID
+# เปิด Apps Script API ก่อน: https://script.google.com/home/usersettings
+# ปิดไว้จนกว่าจะตั้งค่าครบ: GitHub → Settings → Secrets and variables → Actions → Variables → GAS_AUTO_DEPLOY = true
+name: deploy-apps-script
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/**', '.clasp.json']
+  workflow_dispatch:
+concurrency: deploy-apps-script
+jobs:
+  deploy:
+    if: vars.GAS_AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/test_logic.js
+      - name: clasp credentials
+        env:
+          CLASPRC: ${{ secrets.CLASPRC_JSON }}
+        run: printf '%s' "$CLASPRC" > ~/.clasprc.json
+      - run: npx --yes @google/clasp@2.4.2 push --force
+      - env:
+          DEPLOYMENT_ID: ${{ secrets.GAS_DEPLOYMENT_ID }}
+        run: npx --yes @google/clasp@2.4.2 deploy -i "$DEPLOYMENT_ID" -d "github ${GITHUB_SHA::7}"
