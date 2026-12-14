@@ -9,7 +9,7 @@
 
 // ================================================================ 1) CONFIG — แก้เฉพาะบล็อกนี้
 // ข้อมูลแบบเดียวกับชีต "Sheet1 (เป้)": 1 แถว = ยอดของ 1 วัน × 1 ประเภท (E-Bike / E-Motor)
-// กรอกเฉพาะ แจ้งเบิก · ส่งทัน D+1 · เหตุผล — "รวมยอดยกมา" และ "% สำเร็จ" ระบบคำนวณเอง (dailyReport_)
+// กรอกเฉพาะ แจ้งเบิก · ส่งออก · เหตุผล — "รวมยอดยกมา" และ "% ทัน D+1" ระบบคำนวณเอง (dailyReport_)
 const APP = {
   NAME: 'รายงานส่งออกขนส่ง',
   SHORT: 'EM',
@@ -20,7 +20,7 @@ const APP = {
     { key: 'date', label: 'วันที่แจ้งเบิก', type: 'date', required: true },
     { key: 'ptype', label: 'ประเภท', type: 'select', options: ['E-Bike', 'E-Motor'], required: true },
     { key: 'ordered', label: 'Order แจ้งเบิก', type: 'number', unit: 'คัน' },
-    { key: 'shipped', label: 'ส่งทัน D+1', type: 'number', unit: 'คัน' },
+    { key: 'shipped', label: 'ส่งออก', type: 'number', unit: 'คัน' },   // คันที่ส่งออกไปในวันนั้น (ทั้งของใหม่และค้างเก่า)
     { key: 'opening', label: 'ยอดยกมาตั้งต้น', type: 'number', unit: 'คัน' },   // เว้นว่าง = ต่อจากวันก่อน
     { key: 'reasons', label: 'เหตุผลที่ไม่สำเร็จ / จำนวนคัน', type: 'text' },   // "สินค้าหมด=8; ลูกค้าระบุวันรับ"
     { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
@@ -216,11 +216,14 @@ function parseReasons_(text) {
 }
 
 // รายงานรายวันแบบชีต "Sheet1 (เป้)" ของ 1 ประเภท (records = ยอดรายวันของประเภทนั้น ทุกวันจนถึง to)
-//   รวมยอดยกมา(วันนี้) = รวมยอดยกมา(เมื่อวาน) − ส่งทัน(เมื่อวาน) + แจ้งเบิก(วันนี้)   [Excel: =D4-E4+C5]
+//   รวมยอดยกมา(วันนี้) = รวมยอดยกมา(เมื่อวาน) − ส่งออก(เมื่อวาน) + แจ้งเบิก(วันนี้)   [Excel: =D4-E4+C5]
 //   วันที่กรอก "ยอดยกมาตั้งต้น" → รวมยอดยกมา = ยอดยกมาตั้งต้น + แจ้งเบิกวันนั้น (เริ่มนับใหม่ เช่น ต้นเดือน)
-//   % สำเร็จ = ส่งทัน ÷ รวมยอดยกมา (ว่างถ้าไม่ได้กรอกส่งทัน)   [Excel: =E/D]
-//   รวมช่วง: ยกมาต้นช่วง + แจ้งเบิกทั้งช่วง = งานทั้งหมด · % = ส่งทันทั้งช่วง ÷ งานทั้งหมด · ค้างยกไป = งานทั้งหมด − ส่งทัน
-// วันหลัง lastDay (วันนี้ หรือวันล่าสุดที่มีข้อมูล) ไม่แสดง · ฟังก์ชันนี้ต้องไม่พึ่งตัวแปรภายนอก
+//   รวมช่วง: ยกมาต้นช่วง + แจ้งเบิกทั้งช่วง = งานทั้งหมด · ค้างยกไป = งานทั้งหมด − ส่งออก
+// % ทัน D+1 (ระบบจับคู่): แจ้งเบิกวันนี้ ส่งวันนี้หรือพรุ่งนี้ = ทัน
+//   ยอดส่งออกของแต่ละวัน ตัดให้แจ้งเบิกของเมื่อวานก่อน (วันนี้คือวันสุดท้ายที่ยังทัน) → แจ้งเบิกวันนี้ → ค้างเก่าสุดก่อน
+//   ทัน D+1(วัน D) = ส่วนของแจ้งเบิกวัน D ที่ถูกตัดในวัน D หรือ D+1 · % = ทัน D+1 ÷ แจ้งเบิก
+//   ผลของวัน D ยังรอ (pending) จนกว่าจะกรอกยอดส่งของวัน D+1 หรือพ้นวัน D+1 ไปแล้ว — ไม่นับในรวมช่วง
+// วันหลัง lastDay (วันนี้ หรือวันล่าสุดที่มีข้อมูล) ไม่แสดง · records ควรมีถึง to+1 วัน · ฟังก์ชันนี้ต้องไม่พึ่งตัวแปรภายนอก
 function dailyReport_(records, from, to, today) {
   const add = (ymd, n) => { const p = String(ymd).split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); };
   const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
@@ -228,33 +231,62 @@ function dailyReport_(records, from, to, today) {
     const m = s.match(/^(.*?)\s*[=:]\s*([^=:]*)$/);
     return { reason: (m ? m[1] : s).trim(), qty: m && m[2].trim() !== '' ? Number(m[2].trim()) : null };
   });
-  const byDate = {};
-  (records || []).forEach((r) => { if (r.date && r.date <= to) byDate[r.date] = r; });
-  const dates = Object.keys(byDate).sort();
+  const byDate = {}, toNext = add(to, 1);
+  (records || []).forEach((r) => { if (r.date && r.date <= toNext) byDate[r.date] = r; });
+  const dates = Object.keys(byDate).filter((d) => d <= to).sort();
   const latest = dates.length && dates[dates.length - 1] > today ? dates[dates.length - 1] : today;
   const lastDay = latest < to ? latest : to;
   const start = dates.length && dates[0] < from ? dates[0] : from;
   const days = [];
-  const sum = { opening: null, ordered: 0, shipped: 0, workload: 0, pct: null, left: 0, reasons: {}, entered: 0 };
+  const sum = { opening: null, ordered: 0, shipped: 0, workload: 0, pct: null, left: 0, reasons: {}, entered: 0, ontime: 0, due: 0, pending: 0 };
   let carry = 0, prevShipped = 0;
-  for (let d = start; d <= lastDay; d = add(d, 1)) {
+  // คิวแจ้งเบิกที่ยังไม่ได้ส่ง: { day, qty, ontime } · day '' = ยอดยกมาตั้งต้น (นับเป็นค้างเก่า)
+  let queue = [];
+  const bucket = {};
+  const shipDay = (d, qty) => {
+    const yest = add(d, -1);
+    const order = queue.filter((b) => b.day === yest).concat(queue.filter((b) => b.day === d), queue.filter((b) => b.day !== yest && b.day !== d));
+    order.forEach((b) => {
+      const m = Math.min(qty, b.qty);
+      if (m <= 0) return;
+      b.qty -= m; qty -= m;
+      if (b.day === d || b.day === yest) b.ontime += m;
+    });
+    queue = queue.filter((b) => b.qty > 0);
+  };
+  const endDay = lastDay < to ? lastDay : to;
+  for (let d = start; d <= add(endDay, 1); d = add(d, 1)) {
     const r = byDate[d] || null;
     const ordered = r ? num(r.ordered) : null, shipped = r ? num(r.shipped) : null, opening = r ? num(r.opening) : null;
+    if (opening != null) queue = opening > 0 ? [{ day: '', qty: opening, ontime: 0 }] : [];
+    if (ordered) { bucket[d] = { day: d, qty: ordered, ontime: 0 }; queue.push(bucket[d]); }
+    if (shipped) shipDay(d, shipped);
+    if (d > endDay) break;   // วันถัดไปใช้แค่ตัดยอดให้วันสุดท้าย
     const before = opening != null ? opening : carry - prevShipped;
     carry = before + (ordered || 0);
     prevShipped = shipped || 0;
     if (d < from) continue;
     if (sum.opening == null) sum.opening = before;
     const reasons = r ? parse(r.reasons) : [];
-    days.push({ date: d, id: r ? r.id : '', ordered: ordered, carry: carry, shipped: shipped, pct: shipped != null && carry ? shipped / carry : null,
-      opening: opening, reasons: reasons, note: r ? r.note || '' : '', left: carry - (shipped || 0) });
+    days.push({ date: d, id: r ? r.id : '', ordered: ordered, carry: carry, shipped: shipped, opening: opening,
+      reasons: reasons, note: r ? r.note || '' : '', left: carry - (shipped || 0), ontime: null, pct: null, pending: false });
     sum.ordered += ordered || 0; sum.shipped += shipped || 0;
     if (r) sum.entered++;
     reasons.forEach((x) => { sum.reasons[x.reason] = (sum.reasons[x.reason] || 0) + (x.qty || 0); });
   }
+  // ผลทัน D+1 ของแต่ละวัน (รู้ผลเมื่อมียอดส่งของวันถัดไป หรือพ้นวันถัดไปแล้ว)
+  days.forEach((x) => {
+    if (!x.ordered) return;
+    const next = add(x.date, 1), nr = byDate[next];
+    x.ontime = bucket[x.date] ? bucket[x.date].ontime : 0;
+    x.pending = x.ontime < x.ordered && !(next < today || (nr && num(nr.shipped) != null));   // ส่งครบแล้ว = รู้ผลทันที
+    if (x.pending) { sum.pending += x.ordered; return; }
+    x.pct = x.ontime / x.ordered;
+    sum.ontime += x.ontime; sum.due += x.ordered;
+  });
   if (sum.opening == null) sum.opening = carry - prevShipped;
   sum.workload = sum.opening + sum.ordered;
-  sum.pct = sum.workload ? sum.shipped / sum.workload : null;
+  sum.pct = sum.due ? sum.ontime / sum.due : null;
   sum.left = sum.workload - sum.shipped;
   return { days: days, sum: sum };
 }
@@ -456,7 +488,7 @@ function getData(token, opts) {
   const to = ymd.test(opts.to || '') ? opts.to : today;
   let from = ymd.test(opts.from || '') ? opts.from : addDays_(to, -60);
   if (from > to) throw new Error('ช่วงวันที่ไม่ถูกต้อง');
-  const records = readRecords_().filter((r) => r.date && r.date <= to);   // ทุกวันก่อนหน้าด้วย เพื่อคำนวณยอดยกมาต่อเนื่อง
+  const records = readRecords_().filter((r) => r.date && r.date <= addDays_(to, 1));   // ทุกวันก่อนหน้า (ยอดยกมาต่อเนื่อง) + วันถัดจาก to (ผลทัน D+1 ของวันสุดท้าย)
   return {
     me: me_(u),
     app: { name: APP.NAME, short: APP.SHORT, noun: APP.RECORD_NOUN, fields: APP.FIELDS, types: APP.TYPE_NAMES, reasons: APP.REASONS, roles: ROLES,

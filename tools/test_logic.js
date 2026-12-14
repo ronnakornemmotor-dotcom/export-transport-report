@@ -60,19 +60,41 @@ const DEC = {
 };
 const decRows = (t) => Object.keys(DEC[t]).map((d) => { const v = DEC[t][d]; return { id: t + d, date: '2026-12-' + d, ptype: t, ordered: v[0] == null ? '' : v[0], shipped: v[1] == null ? '' : v[1], opening: v[2] == null ? '' : v[2], reasons: v[3] || '' }; });
 
-t('dailyReport_ ตรงกับสูตร Excel ทุกวัน (รวมยอดยกมา, % สำเร็จ, รวมเดือน)', () => {
+t('dailyReport_ รวมยอดยกมา/รวมเดือน ตรงกับสูตร Excel ทุกวัน', () => {
   const b = run('dailyReport_')(decRows('E-Bike'), '2026-12-01', '2026-12-31', '2026-12-14');
   assert.strictEqual(b.days.map((d) => d.carry).join(), '0,74,97,185,110,90,66,114,266,260,224,162,120,82');
   assert.strictEqual(b.days.length, 14, 'แสดงถึงวันนี้');
-  assert.ok(Math.abs(b.days[1].pct - 13 / 74) < 1e-9);
-  assert.strictEqual(b.days[2].pct, null, 'ไม่ได้กรอกส่งทัน = ว่าง');
   assert.deepStrictEqual([b.sum.opening, b.sum.ordered, b.sum.workload, b.sum.shipped, b.sum.left], [0, 521, 521, 439, 82]);
-  assert.ok(Math.abs(b.sum.pct - 439 / 521) < 1e-9);
   const m = run('dailyReport_')(decRows('E-Motor'), '2026-12-01', '2026-12-31', '2026-12-14');
   assert.strictEqual(m.days.map((d) => d.carry).join(), '52,53,33,14,14,14,14,20,58,33,39,39,33,33');
   assert.deepStrictEqual([m.sum.opening, m.sum.ordered, m.sum.workload, m.sum.shipped, m.sum.left], [52, 60, 112, 104, 8]);
   assert.strictEqual(m.sum.reasons['ลูกค้าระบุวันรับ'], 0);
   for (let i = 1; i < m.days.length; i++) if (m.days[i].opening == null) assert.strictEqual(m.days[i].carry, m.days[i - 1].carry - (m.days[i - 1].shipped || 0) + (m.days[i].ordered || 0));
+});
+
+t('dailyReport_ % ทัน D+1 (ระบบจับคู่: ส่งของเมื่อวานก่อน → วันนี้ → ค้างเก่า)', () => {
+  const b = run('dailyReport_')(decRows('E-Bike'), '2026-12-01', '2026-12-31', '2026-12-14');
+  const got = b.days.filter((d) => d.ordered).map((d) => d.date.slice(8) + ':' + d.ontime + '/' + d.ordered).join(' ');
+  assert.strictEqual(got, '02:13/74 03:36/36 04:59/88 08:48/48 09:117/152 10:62/73 11:42/50');
+  assert.ok(Math.abs(b.days[1].pct - 13 / 74) < 1e-9);
+  assert.strictEqual(b.days[0].pct, null, 'ไม่มีแจ้งเบิก = ว่าง');
+  assert.deepStrictEqual([b.sum.ontime, b.sum.due, b.sum.pending], [377, 521, 0]);
+  assert.ok(Math.abs(b.sum.pct - 377 / 521) < 1e-9);
+  const m = run('dailyReport_')(decRows('E-Motor'), '2026-12-01', '2026-12-31', '2026-12-14');
+  assert.deepStrictEqual([m.sum.ontime, m.sum.due], [41, 60], 'ยอดยกมาตั้งต้น 52 เป็นค้างเก่า ไม่นับใน %');
+  // วันสุดท้ายยังไม่มียอดส่งของวันถัดไป = รอผล ไม่นับในรวม
+  const p = run('dailyReport_')(decRows('E-Bike').filter((r) => r.date <= '2026-12-11'), '2026-12-01', '2026-12-11', '2026-12-11');
+  const last = p.days[p.days.length - 1];
+  assert.deepStrictEqual([last.pending, last.pct, last.ontime, p.sum.pending, p.sum.due], [true, null, 0, 50, 471]);
+  // ช่วงกลางเดือนใช้ผลการจับคู่ต่อจากวันก่อนช่วง และดูยอดส่งของวันถัดจากช่วง
+  const mid = run('dailyReport_')(decRows('E-Bike'), '2026-12-09', '2026-12-11', '2026-12-14');
+  assert.deepStrictEqual([mid.sum.ontime, mid.sum.due], [117 + 62 + 42, 275]);
+  // ส่งครบในวันเดียวกัน = รู้ผลเลย ไม่ต้องรอวันถัดไป
+  const full = run('dailyReport_')([{ date: '2026-12-14', ordered: 6, shipped: 6 }], '2026-12-14', '2026-12-14', '2026-12-14');
+  assert.deepStrictEqual([full.days[0].pending, full.sum.pct], [false, 1]);
+  // ส่งเกินที่มี ไม่ทำให้เกิน 100%
+  const over = run('dailyReport_')([{ date: '2026-12-01', ordered: 5, shipped: 9 }], '2026-12-01', '2026-12-01', '2026-12-03');
+  assert.strictEqual(over.sum.pct, 1);
 });
 
 t('dailyReport_ ช่วงกลางเดือนใช้ยอดยกมาต่อจากวันก่อนช่วง · ข้ามเดือนได้', () => {

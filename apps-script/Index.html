@@ -98,14 +98,14 @@
     <div class="kpis" id="kpis"></div>
     <div class="dash">
       <section class="card panel">
-        <h2><svg class="i"><use href="#i-truck"/></svg>แจ้งเบิก และ ส่งทัน D+1 รายวัน</h2>
+        <h2><svg class="i"><use href="#i-truck"/></svg>แจ้งเบิก และ ส่งออก รายวัน</h2>
         <div class="sub" id="dailyHint">จำนวนคัน · เส้น = รวมยอดยกมา · คลิกแท่งเพื่อแก้ยอดของวันนั้น</div>
-        <div class="legend"><span><i style="background:var(--series-1)"></i>Order แจ้งเบิก</span><span><i style="background:var(--series-2)"></i>ส่งทัน D+1</span><span><i class="ln" style="background:var(--series-ref)"></i>รวมยอดยกมา</span></div>
-        <div class="chart-box"><canvas id="chDaily" aria-label="กราฟแจ้งเบิกและส่งทันรายวัน" role="img"></canvas></div>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>Order แจ้งเบิก</span><span><i style="background:var(--series-2)"></i>ส่งออก</span><span><i class="ln" style="background:var(--series-ref)"></i>รวมยอดยกมา</span></div>
+        <div class="chart-box"><canvas id="chDaily" aria-label="กราฟแจ้งเบิกและส่งออกรายวัน" role="img"></canvas></div>
       </section>
       <section class="card panel">
-        <h2><svg class="i"><use href="#i-target"/></svg>% สำเร็จ แยกประเภท</h2>
-        <div class="sub">ส่งทัน D+1 ÷ (ยอดยกมาต้นช่วง + แจ้งเบิกในช่วง)</div>
+        <h2><svg class="i"><use href="#i-target"/></svg>% ทัน D+1 แยกประเภท</h2>
+        <div class="sub">แจ้งเบิกที่ส่งได้ภายในวันเดียวกันหรือวันถัดไป ÷ แจ้งเบิก · ไม่นับวันที่ยังรอผล</div>
         <div class="seg" id="segType"></div>
       </section>
       <section class="card panel">
@@ -114,8 +114,8 @@
         <div class="chart-box sm"><canvas id="chReason" aria-label="กราฟเหตุผลที่ไม่สำเร็จ" role="img"></canvas></div>
       </section>
       <section class="card panel">
-        <h2><svg class="i"><use href="#i-cal"/></svg>% สำเร็จ รายวัน</h2>
-        <div class="sub">ส่งทัน D+1 ÷ รวมยอดยกมา ของแต่ละวัน · ช่องว่าง = ไม่ได้กรอกส่งทัน</div>
+        <h2><svg class="i"><use href="#i-cal"/></svg>% ทัน D+1 ตามวันแจ้งเบิก</h2>
+        <div class="sub">แจ้งเบิกของวันนั้นส่งได้ภายในวันถัดไปกี่ % · ช่องขาว = ไม่มีแจ้งเบิก หรือรอผล</div>
         <div class="heat" id="heat"></div>
       </section>
     </div>
@@ -128,7 +128,7 @@
       <button class="btn" id="btnCsv"><svg class="i"><use href="#i-download"/></svg>ส่งออก CSV</button>
     </div>
     <div class="daily-grid" id="dailyTbl"></div>
-    <p class="muted daily-note">รวมยอดยกมา = รวมยอดยกมาเมื่อวาน − ส่งทันเมื่อวาน + แจ้งเบิกวันนี้ · % สำเร็จ = ส่งทัน D+1 ÷ รวมยอดยกมา · รวมช่วง = ส่งทันทั้งช่วง ÷ (ยกมาต้นช่วง + แจ้งเบิกทั้งช่วง) · วันที่กรอก "ยอดยกมาตั้งต้น" ระบบเริ่มนับจากยอดนั้น</p>
+    <p class="muted daily-note">รวมยอดยกมา = รวมยอดยกมาเมื่อวาน − ส่งออกเมื่อวาน + แจ้งเบิกวันนี้ · ทัน D+1 = แจ้งเบิกของวันนั้นที่ส่งได้ภายในวันเดียวกันหรือวันถัดไป (ระบบจับคู่: ยอดส่งแต่ละวันตัดให้แจ้งเบิกของเมื่อวานก่อน แล้วของวันนี้ แล้วจึงค้างเก่า) · % ทัน D+1 = ทัน D+1 ÷ แจ้งเบิก · "รอผล" = ยังไม่ได้กรอกยอดส่งออกของวันถัดไป · วันที่กรอก "ยอดยกมาตั้งต้น" ระบบเริ่มนับจากยอดนั้น (ยอดตั้งต้นนับเป็นค้างเก่า)</p>
   </main>
 
   <!-- ประวัติการบันทึก -->
@@ -153,7 +153,7 @@
 
 <!-- กรอกยอดรายวัน (E-Bike + E-Motor ของวันเดียวกัน) -->
 <dialog id="dDay" class="wide"><form id="fDay" method="dialog">
-  <div class="hd"><div class="t"><h3 id="dayTitle">บันทึกยอดรายวัน</h3><div class="muted">กรอกเฉพาะตัวเลขที่มี · รวมยอดยกมาและ % สำเร็จ ระบบคำนวณให้</div></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="hd"><div class="t"><h3 id="dayTitle">บันทึกยอดรายวัน</h3><div class="muted">กรอกเฉพาะตัวเลขที่มี · รวมยอดยกมาและ % ทัน D+1 ระบบคำนวณให้</div></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="bd">
     <label class="f day-date"><span>วันที่แจ้งเบิก *</span><input type="date" id="dayDate" required></label>
     <div class="day-grid" id="dayBlocks"></div>
@@ -382,26 +382,28 @@ window.API_URL = window.API_URL || '';
   function combined() {
     const reps = shownTypes().map((t) => ({ t: t, r: report(t) }));
     const days = reps[0].r.days.map((d, i) => {
-      const o = { date: d.date, ordered: null, shipped: null, carry: 0, reasons: [] };
+      const o = { date: d.date, ordered: null, shipped: null, carry: 0, reasons: [], ontime: 0, due: 0, pending: false };
       reps.forEach((x) => {
         const y = x.r.days[i];
         if (y.ordered != null) o.ordered = (o.ordered || 0) + y.ordered;
         if (y.shipped != null) o.shipped = (o.shipped || 0) + y.shipped;
         o.carry += y.carry;
         o.reasons = o.reasons.concat(y.reasons);
+        if (y.pending) o.pending = true;
+        else if (y.ordered) { o.ontime += y.ontime; o.due += y.ordered; }
       });
-      o.pct = o.shipped != null && o.carry ? o.shipped / o.carry : null;
+      o.pct = o.due && !o.pending ? o.ontime / o.due : null;
       return o;
     });
-    const s = { opening: 0, ordered: 0, shipped: 0, workload: 0, left: 0, reasons: {}, reasonDays: {} };
+    const s = { opening: 0, ordered: 0, shipped: 0, workload: 0, left: 0, ontime: 0, due: 0, pending: 0, reasons: {}, reasonDays: {} };
     reps.forEach((x) => {
-      ['opening', 'ordered', 'shipped', 'workload', 'left'].forEach((k) => { s[k] += x.r.sum[k]; });
+      ['opening', 'ordered', 'shipped', 'workload', 'left', 'ontime', 'due', 'pending'].forEach((k) => { s[k] += x.r.sum[k]; });
       x.r.days.forEach((d) => d.reasons.forEach((y) => {
         s.reasons[y.reason] = (s.reasons[y.reason] || 0) + (y.qty || 0);
         s.reasonDays[y.reason] = (s.reasonDays[y.reason] || 0) + 1;
       }));
     });
-    s.pct = s.workload ? s.shipped / s.workload : null;
+    s.pct = s.due ? s.ontime / s.due : null;
     return { reps: reps, days: days, sum: s };
   }
 
@@ -415,10 +417,10 @@ window.API_URL = window.API_URL || '';
     const tile = (ic, lb, v, unit, ft, hero) => '<div class="card kpi' + (hero ? ' hero' : '') + '"><div class="lb"><span class="ic">' + icon(ic) + '</span>' + lb + '</div>' +
       '<div class="v num">' + v + (unit ? '<small>' + unit + '</small>' : '') + '</div><div class="ft">' + ft + '</div></div>';
     $('kpis').innerHTML = [
-      tile('target', '% สำเร็จ', pct(s.pct), '', 'ส่งทัน ' + n0(s.shipped) + ' ÷ (ยกมา ' + n0(s.opening) + ' + แจ้งเบิก ' + n0(s.ordered) + ') คัน' +
+      tile('target', '% ทัน D+1', pct(s.pct), '', 'ทัน ' + n0(s.ontime) + ' ÷ แจ้งเบิก ' + n0(s.due) + ' คัน' + (s.pending ? ' · รอผล ' + n0(s.pending) + ' คัน' : '') +
         '<div class="bar-track"><i style="width:' + Math.min(100, Math.round((s.pct || 0) * 100)) + '%"></i></div>', true),
       tile('inbox', 'Order แจ้งเบิก', n0(s.ordered), 'คัน', 'ยกมาต้นช่วง ' + n0(s.opening) + ' คัน'),
-      tile('truck', 'ส่งทัน D+1', n0(s.shipped), 'คัน', 'รวมทั้งช่วงที่เลือก'),
+      tile('truck', 'ส่งออก', n0(s.shipped), 'คัน', 'รวมทั้งช่วง (ทั้งของใหม่และค้างเก่า)'),
       tile('box', 'ค้างยกไป', n0(s.left), 'คัน', 'ณ สิ้นวันที่ ' + dShort(lastDay)),
       tile('cal', 'วันที่ยังไม่บันทึก', n0(missing.length), 'วัน', missing.length ? '<span class="warnline">' + icon('alert', 'sm') + 'ล่าสุด ' + dShort(missing[missing.length - 1]) + '</span>' : 'บันทึกครบทุกวัน'),
     ].join('');
@@ -428,15 +430,16 @@ window.API_URL = window.API_URL || '';
       const u = x.r.sum;
       return '<div class="row"><b><span class="dot" style="background:' + colors[x.t] + '"></span>' + esc(D.app.types[x.t] || x.t) + '</b><span class="pct num">' + pct(u.pct) + '</span>' +
         '<div class="bar-track"><i style="width:' + Math.min(100, Math.round((u.pct || 0) * 100)) + '%;background:' + colors[x.t] + '"></i></div>' +
-        '<div class="meta num">ส่งทัน ' + n0(u.shipped) + ' ÷ (ยกมา ' + n0(u.opening) + ' + แจ้งเบิก ' + n0(u.ordered) + ') · ค้างยกไป ' + n0(u.left) + ' คัน</div></div>';
+        '<div class="meta num">ทัน ' + n0(u.ontime) + ' ÷ แจ้งเบิก ' + n0(u.due) + ' คัน' + (u.pending ? ' · รอผล ' + n0(u.pending) : '') + ' · ค้างยกไป ' + n0(u.left) + ' คัน</div></div>';
     }).join('');
 
-    // % สำเร็จรายวันแบบปฏิทิน (แถว = ประเภท)
+    // % ทัน D+1 ตามวันแจ้งเบิก แบบปฏิทิน (แถว = ประเภท)
     $('heat').innerHTML = c.reps.map((x) => '<div class="hrow"><span class="ht">' + esc(x.t) + '</span><div class="hcells">' + x.r.days.map((d) => {
-      const p = d.pct, lv = p == null ? 0 : p >= 0.6 ? 4 : p >= 0.4 ? 3 : p >= 0.2 ? 2 : 1;
-      return '<button type="button" class="hc l' + lv + '" data-day="' + d.date + '" title="' + esc(dDay(d.date) + ' ' + dShort(d.date) + ' · ' + (p == null ? 'ไม่มีส่งทัน' : pct(p) + ' (' + n0(d.shipped) + '/' + n0(d.carry) + ' คัน)')) + '"><span>' + Number(d.date.slice(8)) + '</span></button>';
+      const p = d.pct, lv = p == null ? 0 : p >= 0.9 ? 4 : p >= 0.7 ? 3 : p >= 0.5 ? 2 : 1;
+      const tx = d.pending ? 'รอผล (ส่งแล้ว ' + n0(d.ontime) + '/' + n0(d.ordered) + ' คัน)' : p == null ? 'ไม่มีแจ้งเบิก' : 'ทัน D+1 ' + pct(p) + ' (' + n0(d.ontime) + '/' + n0(d.ordered) + ' คัน)';
+      return '<button type="button" class="hc l' + lv + (d.pending ? ' pend' : '') + '" data-day="' + d.date + '" title="' + esc(dDay(d.date) + ' ' + dShort(d.date) + ' · ' + tx) + '"><span>' + Number(d.date.slice(8)) + '</span></button>';
     }).join('') + '</div></div>').join('') +
-      '<div class="hkey"><span class="hc l0"></span>ไม่มีส่ง<span class="hc l1"></span>&lt;20%<span class="hc l2"></span>20–39%<span class="hc l3"></span>40–59%<span class="hc l4"></span>60%+</div>';
+      '<div class="hkey"><span class="hc l0"></span>ไม่มีแจ้งเบิก<span class="hc l0 pend"></span>รอผล<span class="hc l1"></span>&lt;50%<span class="hc l2"></span>50–69%<span class="hc l3"></span>70–89%<span class="hc l4"></span>90%+</div>';
     if (TOUCH) $('dailyHint').textContent = 'จำนวนคัน · เส้น = รวมยอดยกมา · แตะแท่งดูตัวเลข แตะซ้ำเพื่อแก้ยอดวันนั้น';
     drawCharts(c);
   }
@@ -462,7 +465,7 @@ window.API_URL = window.API_URL || '';
         datasets: [
           { type: 'line', label: 'รวมยอดยกมา', data: days.map((d) => d.carry), borderColor: ref, backgroundColor: ref, borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.25, order: 0 },
           { type: 'bar', label: 'Order แจ้งเบิก', data: days.map((d) => d.ordered), backgroundColor: s1, borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 18, order: 1 },
-          { type: 'bar', label: 'ส่งทัน D+1', data: days.map((d) => d.shipped), backgroundColor: s2, borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 18, order: 1 },
+          { type: 'bar', label: 'ส่งออก', data: days.map((d) => d.shipped), backgroundColor: s2, borderRadius: 4, borderSkipped: 'bottom', maxBarThickness: 18, order: 1 },
         ],
       },
       options: {
@@ -470,7 +473,7 @@ window.API_URL = window.API_URL || '';
         plugins: { legend: { display: false }, tooltip: Object.assign({}, tip, { callbacks: {
           title: (it) => { const d = days[it[0].dataIndex]; return dDay(d.date) + ' ' + dLong(d.date); },
           label: (x) => ' ' + x.dataset.label + ': ' + (x.raw == null ? '–' : n0(x.raw)) + ' คัน',
-          afterBody: (it) => { const d = days[it[0].dataIndex]; return d.pct != null ? '% สำเร็จ ' + pct(d.pct) : ''; },
+          afterBody: (it) => { const d = days[it[0].dataIndex]; return d.pending ? 'ทัน D+1: รอผล' : d.pct != null ? 'ทัน D+1 ' + n0(d.ontime) + '/' + n0(d.due) + ' คัน (' + pct(d.pct) + ')' : ''; },
         } }) },
         scales: {
           x: { grid: { display: false }, border: { color: line }, ticks: { maxRotation: 0, autoSkipPadding: 8 } },
@@ -510,11 +513,12 @@ window.API_URL = window.API_URL || '';
         return '<tr class="click' + (miss ? ' miss' : '') + '" data-day="' + d.date + '"><td class="dt">' + dShort(d.date) + '</td><td class="wd">' + dDay(d.date) + '</td>' +
           '<td class="r num">' + (d.ordered != null ? n0(d.ordered) : '') + '</td>' +
           '<td class="r num">' + n0(d.carry) + (d.opening != null ? '<span class="opn" title="ยอดยกมาตั้งต้น ' + n0(d.opening) + ' คัน">ตั้งต้น</span>' : '') + '</td>' +
-          '<td class="r num">' + (d.shipped != null ? n0(d.shipped) : '') + '</td><td class="r num pc">' + (d.pct != null ? pct(d.pct) : '') + '</td>' +
+          '<td class="r num">' + (d.shipped != null ? n0(d.shipped) : '') + '</td>' +
+          '<td class="r num">' + (d.ordered ? n0(d.ontime) : '') + '</td><td class="r num pc">' + (d.pending ? '<span class="muted">รอผล</span>' : d.pct != null ? pct(d.pct) : '') + '</td>' +
           '<td class="why">' + reasonsTxt(d.reasons) + (d.note ? (d.reasons.length ? ' · ' : '') + '<span class="muted">' + esc(d.note) + '</span>' : '') + (miss ? '<span class="muted">ยังไม่บันทึก</span>' : '') + '</td></tr>';
-      }).join('') : '<tr><td colspan="7" class="muted">ไม่มีวันในช่วงนี้</td></tr>';
-      return '<div class="daily card"><h3>' + esc(D.app.types[t] || t) + ' <span class="muted">หน่วย: คัน</span></h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th colspan="2">วันที่แจ้งเบิก</th><th class="r">Order<br>แจ้งเบิก</th><th class="r">รวม<br>ยอดยกมา</th><th class="r">ส่งทัน<br>D+1</th><th class="r">%<br>สำเร็จ</th><th>เหตุผลที่ไม่สำเร็จ<br>/ จำนวนคัน</th></tr></thead><tbody>' + body + '</tbody>' +
-        '<tfoot><tr><td colspan="2">รวมช่วง</td><td class="r num">' + n0(u.ordered) + '</td><td class="r num">' + n0(u.workload) + '</td><td class="r num">' + n0(u.shipped) + '</td><td class="r num">' + pct(u.pct) + '</td><td class="why">ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + '</td></tr></tfoot></table></div></div>';
+      }).join('') : '<tr><td colspan="8" class="muted">ไม่มีวันในช่วงนี้</td></tr>';
+      return '<div class="daily card"><h3>' + esc(D.app.types[t] || t) + ' <span class="muted">หน่วย: คัน</span></h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th colspan="2">วันที่แจ้งเบิก</th><th class="r">Order<br>แจ้งเบิก</th><th class="r">รวม<br>ยอดยกมา</th><th class="r">ส่งออก</th><th class="r" title="แจ้งเบิกของวันนั้นที่ส่งได้ภายในวันถัดไป">ทัน<br>D+1</th><th class="r">%<br>ทัน D+1</th><th>เหตุผลที่ไม่สำเร็จ<br>/ จำนวนคัน</th></tr></thead><tbody>' + body + '</tbody>' +
+        '<tfoot><tr><td colspan="2">รวมช่วง</td><td class="r num">' + n0(u.ordered) + '</td><td class="r num">' + n0(u.workload) + '</td><td class="r num">' + n0(u.shipped) + '</td><td class="r num">' + n0(u.ontime) + '</td><td class="r num">' + pct(u.pct) + '</td><td class="why">ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + (u.pending ? ' · รอผล ' + n0(u.pending) + ' คัน' : '') + '</td></tr></tfoot></table></div></div>';
     }).join('');
     $('reportNote').textContent = 'รายงานส่งสินค้าประจำวัน · ส่งภายในวันแจ้งเบิกหรือวันถัดไป' + (D.can.saveRecords ? ' · คลิกแถวเพื่อกรอกหรือแก้ยอด' : '');
   }
@@ -523,11 +527,11 @@ window.API_URL = window.API_URL || '';
   // ส่งออก CSV ตามที่แสดง (เปิดใน Excel ได้ภาษาไทยถูก)
   $('btnCsv').addEventListener('click', () => {
     const cell = (v) => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-    const out = [['ประเภท', 'วันที่แจ้งเบิก', 'วัน', 'Order แจ้งเบิก (คัน)', 'รวมยอดยกมา (คัน)', 'ส่งทัน D+1 (คัน)', '% สำเร็จ', 'เหตุผลที่ไม่สำเร็จ / จำนวนคัน', 'หมายเหตุ']];
+    const out = [['ประเภท', 'วันที่แจ้งเบิก', 'วัน', 'Order แจ้งเบิก (คัน)', 'รวมยอดยกมา (คัน)', 'ส่งออก (คัน)', 'ทัน D+1 (คัน)', '% ทัน D+1', 'เหตุผลที่ไม่สำเร็จ / จำนวนคัน', 'หมายเหตุ']];
     shownTypes().forEach((t) => {
       const rp = report(t);
-      rp.days.forEach((d) => out.push([t, d.date, dDay(d.date), d.ordered, d.carry, d.shipped, d.pct == null ? '' : (d.pct * 100).toFixed(1) + '%', d.reasons.map((x) => x.reason + (x.qty ? ' ' + x.qty : '')).join(', '), d.note]));
-      out.push([t, 'รวมช่วง', '', rp.sum.ordered, rp.sum.workload, rp.sum.shipped, rp.sum.pct == null ? '' : (rp.sum.pct * 100).toFixed(1) + '%', 'ค้าง ' + rp.sum.left + ' คัน', '']);
+      rp.days.forEach((d) => out.push([t, d.date, dDay(d.date), d.ordered, d.carry, d.shipped, d.ordered ? d.ontime : '', d.pending ? 'รอผล' : d.pct == null ? '' : (d.pct * 100).toFixed(1) + '%', d.reasons.map((x) => x.reason + (x.qty ? ' ' + x.qty : '')).join(', '), d.note]));
+      out.push([t, 'รวมช่วง', '', rp.sum.ordered, rp.sum.workload, rp.sum.shipped, rp.sum.ontime, rp.sum.pct == null ? '' : (rp.sum.pct * 100).toFixed(1) + '%', 'ค้าง ' + rp.sum.left + ' คัน', '']);
     });
     const csv = '﻿' + out.map((r) => r.map(cell).join(',')).join('\r\n');
     const a = document.createElement('a');
@@ -553,7 +557,7 @@ window.API_URL = window.API_URL || '';
       const r = recOf(date, t) || {};
       const num = (k, lb) => '<label class="f"><span>' + lb + ' (คัน)</span><input name="' + k + '" type="number" min="0" step="1" inputmode="numeric" value="' + esc(r[k] == null ? '' : r[k]) + '"></label>';
       return '<fieldset class="tblock" data-t="' + esc(t) + '" data-id="' + esc(r.id || '') + '"><legend>' + esc(D.app.types[t] || t) + (r.id ? ' <span class="tag info">มียอดแล้ว</span>' : '') + '</legend>' +
-        '<div class="grid2">' + num('ordered', 'Order แจ้งเบิก') + num('shipped', 'ส่งทัน D+1') + '</div>' +
+        '<div class="grid2">' + num('ordered', 'Order แจ้งเบิก') + num('shipped', 'ส่งออก') + '</div>' +
         '<div class="calc" data-calc></div>' +
         '<div class="sec">' + icon('alert', 'sm') + 'เหตุผลที่ไม่สำเร็จ / จำนวนคัน</div><div class="rs" data-rs></div>' +
         '<button type="button" class="btn sm" data-addrs>' + icon('plus', 'sm') + 'เพิ่มเหตุผล</button>' +
@@ -584,17 +588,18 @@ window.API_URL = window.API_URL || '';
     const reasons = Array.from(b.querySelectorAll('.rs-row')).map((r) => r.querySelector('[name=reason]').value + (r.querySelector('[name=rqty]').value ? '=' + r.querySelector('[name=rqty]').value : '')).join('; ');
     return { ordered: g('ordered'), shipped: g('shipped'), opening: g('opening'), reasons: reasons, note: g('note') };
   }
-  // คำนวณรวมยอดยกมา / % สำเร็จของวันนั้นทันทีที่พิมพ์ (สูตรเดียวกับรายงาน)
+  // คำนวณรวมยอดยกมา / ทัน D+1 ของวันนั้นทันทีที่พิมพ์ (สูตรเดียวกับรายงาน)
   function calcBlock(b) {
     const date = $('dayDate').value, box = b.querySelector('[data-calc]');
     if (!date || date > D.range.to) { box.innerHTML = ''; return; }
     const v = blockVals(b), t = b.dataset.t;
     const list = D.records.filter((x) => x.ptype === t && x.date !== date).concat([Object.assign({ date: date, ptype: t }, v)]);
-    const d = dailyReport_(list, date, date, date).days[0];
+    const d = dailyReport_(list, date, date, todayStr()).days[0];
     const over = d.shipped != null && d.shipped > d.carry;
+    const d1 = !d.ordered ? '–' : d.pending ? n0(d.ontime) + '/' + n0(d.ordered) + ' คัน (รอยอดส่งพรุ่งนี้)' : n0(d.ontime) + '/' + n0(d.ordered) + ' คัน · ' + pct(d.pct);
     box.innerHTML = '<span>ยกมาจากวันก่อน <b class="num">' + n0(d.carry - (d.ordered || 0)) + '</b></span><span>รวมยอดยกมา <b class="num">' + n0(d.carry) + '</b> คัน</span>' +
-      '<span>% สำเร็จ <b class="num">' + (d.pct == null ? '–' : pct(d.pct)) + '</b></span><span>ค้างยกไป <b class="num">' + n0(d.left) + '</b> คัน</span>' +
-      (over ? '<span class="warnline">' + icon('alert', 'sm') + 'ส่งทันมากกว่ารวมยอดยกมา ตรวจตัวเลขอีกครั้ง</span>' : '');
+      '<span>ทัน D+1 <b class="num">' + d1 + '</b></span><span>ค้างยกไป <b class="num">' + n0(d.left) + '</b> คัน</span>' +
+      (over ? '<span class="warnline">' + icon('alert', 'sm') + 'ส่งออกมากกว่ารวมยอดยกมา ตรวจตัวเลขอีกครั้ง</span>' : '');
   }
   $('dayDate').addEventListener('change', () => { if ($('dayDate').value) fillDay(); });
   $('dayBlocks').addEventListener('input', (ev) => { const b = ev.target.closest('.tblock'); if (b) calcBlock(b); });
