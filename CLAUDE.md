@@ -30,6 +30,10 @@ Google Apps Script (apps-script/Code.gs) ผูกกับ Google Sheet: DATA �
 - ส่งทันกำหนด = มี `วันที่ส่งออก` และไม่เกินกำหนดส่ง · % = คันที่ส่งทัน ÷ คันที่แจ้งเบิกในช่วง (ไม่นับ "ยกเลิก")
 - ค้างส่ง = ยังไม่มีวันที่ส่งออก (รวมที่แจ้งก่อนช่วง) · เกินกำหนด = ค้างและเลยกำหนดส่งแล้ว
 - ค้างส่งสิ้นวัน = แจ้งเบิกแล้วถึงวันนั้น และยังไม่ส่งออกภายในวันนั้น
+- **% สำเร็จแบบรายงานเดิม** (สูตร Excel "Sheet1 (เป้)", แสดงคู่กับส่งทันกำหนด) = ส่งออกในช่วง ÷ (ยอดยกมาต้นช่วง + แจ้งเบิกในช่วง) → `kpi.clearPct`
+  · รายวัน: รวมยอดยกมา `carry` = ค้างจากวันก่อน + แจ้งวันนี้ · % = ส่งออกวันนั้น ÷ carry · ตรวจกับข้อมูลจริง พ.ย.69 ตรงกับชีต "แยก EB-EM" ทุกวัน
+  · ต่างจากส่งทันกำหนด: นับคันที่ส่งช้าด้วย จึงสูงกว่า (พ.ย.69 จักรยาน: เดิม 100% / ทันกำหนด 60.5%)
+- สถานะอัตโนมัติ (`beforeSave_` + ฟอร์ม): มีวันที่ส่งออกแต่สถานะ "รอส่ง" → "ระหว่างขนส่ง" · มีวันที่ถึงลูกค้า → "ส่งสำเร็จ"
 - getData ส่งรายการที่ "แจ้งในช่วง" + "แจ้งก่อนช่วงแต่ยังไม่ส่ง/ส่งในช่วง" (`inRange_`)
 
 ## ไฟล์
@@ -40,7 +44,7 @@ Google Apps Script (apps-script/Code.gs) ผูกกับ Google Sheet: DATA �
 | `apps-script/Styles.html` | design tokens + CSS (สีแบรนด์ `--brand*`, สีกราฟ `--series-*`) |
 | `apps-script/Logo.html` | **สร้างโดย build.js** (โลโก้ data URI) ห้ามแก้มือ — แก้ `assets/em-logo.png` |
 | `site.config.json` | `apiUrl` = URL /exec ของ Apps Script ที่หน้าเว็บ GitHub Pages เรียก |
-| `tools/test_logic.js` | เทสต์ 23 ข้อ (กติกา, KPI, สิทธิ์, CRUD, bulk, doPost) |
+| `tools/test_logic.js` | เทสต์ 24 ข้อ (กติกา, KPI, สิทธิ์, CRUD, bulk, doPost) |
 | `tools/build.js` | `dist/pages` (GitHub Pages) · `--local` = `dist/local` (serve.js) |
 | `tools/serve.js` | `:8080` ทดสอบทั้งระบบในเครื่อง (PIN 123456 = admin) ข้อมูลจาก `tools/sample-data.js` |
 | `.github/workflows/` | `test` ทุก push · `pages` deploy หน้าเว็บ · `deploy-clasp` (เปิดเมื่อ `GAS_AUTO_DEPLOY=true`) |

@@ -39,10 +39,41 @@ t('beforeSave_ กติกาวันที่/สถานะ', () => {
   throwsThai(() => chk({ status: 'ส่งสำเร็จ' }), /ต้องใส่วันที่ส่งออก/);
   throwsThai(() => chk({ shipDate: '2026-12-02', status: 'ไม่สำเร็จ' }), /ต้องเลือกเหตุผล/);
   throwsThai(() => chk({ shipDate: '2026-12-03', status: 'ส่งสำเร็จ', doneDate: '2026-12-02' }), /ถึงลูกค้าต้องไม่ก่อน/);
-  throwsThai(() => chk({ shipDate: '2026-12-03', status: 'ระหว่างขนส่ง', doneDate: '2026-12-04' }), /เฉพาะสถานะ "ส่งสำเร็จ"/);
+  throwsThai(() => chk({ shipDate: '2026-12-03', status: 'ไม่สำเร็จ', reason: 'สินค้าหมด', doneDate: '2026-12-04' }), /เฉพาะสถานะ "ส่งสำเร็จ"/);
+  // สถานะอัตโนมัติจากวันที่
+  assert.strictEqual(chk({ shipDate: '2026-12-02', status: 'รอส่ง' }).status, 'ระหว่างขนส่ง');
+  assert.strictEqual(chk({ shipDate: '2026-12-02', status: 'รอส่ง', doneDate: '2026-12-03' }).status, 'ส่งสำเร็จ');
+  assert.strictEqual(chk({ shipDate: '2026-12-02', status: 'ระหว่างขนส่ง', doneDate: '2026-12-03' }).status, 'ส่งสำเร็จ');
+  assert.strictEqual(chk({ status: 'รอส่ง' }).status, 'รอส่ง');
+  assert.strictEqual(chk({ shipDate: '2026-12-02', status: 'ยกเลิก' }).status, 'ยกเลิก');
   throwsThai(() => chk({ dueDate: '2026-11-30' }), /นัดรับต้องไม่ก่อน/);
   throwsThai(() => chk({ qty: 0 }), /มากกว่า 0/);
   chk({ shipDate: '2026-12-02', status: 'ส่งสำเร็จ', doneDate: '2026-12-03' });
+});
+
+t('% สำเร็จแบบรายงานเดิม = ส่งในช่วง ÷ (ยกมา + แจ้งใหม่) · รวมยอดยกมารายวัน', () => {
+  const R = [
+    { so: 'A', orderDate: '2026-11-29', ptype: 'จักรยานไฟฟ้า', qty: 5, shipDate: '2026-12-02', status: 'ระหว่างขนส่ง' }, // ยกมา 5 ส่งช้า
+    { so: 'B', orderDate: '2026-12-01', ptype: 'จักรยานไฟฟ้า', qty: 10, shipDate: '2026-12-01', status: 'ระหว่างขนส่ง' },
+    { so: 'C', orderDate: '2026-12-01', ptype: 'จักรยานไฟฟ้า', qty: 4, shipDate: '', status: 'รอส่ง', reason: 'สินค้าหมด' },
+    { so: 'D', orderDate: '2026-11-20', ptype: 'จักรยานไฟฟ้า', qty: 7, shipDate: '2026-11-21', status: 'ส่งสำเร็จ' }, // ส่งก่อนช่วง ไม่นับ
+    { so: 'E', orderDate: '2026-12-02', ptype: 'จักรยานไฟฟ้า', qty: 3, shipDate: '', status: 'ยกเลิก' },
+  ];
+  const d = run('buildDashboard_')(R, '2026-12-01', '2026-12-03', '2026-12-03');
+  assert.strictEqual(d.kpi.opening, 5);
+  assert.strictEqual(d.kpi.ordered, 14);
+  assert.strictEqual(d.kpi.shippedInRange, 15);
+  assert.strictEqual(d.kpi.workload, 19);
+  assert.ok(Math.abs(d.kpi.clearPct - 15 / 19) < 1e-9);
+  // 1 ธ.ค.: ยกมา 5 + แจ้ง 14 = 19 ส่ง 10 · 2 ธ.ค.: 19-10 = 9 ส่ง 5 · 3 ธ.ค.: 4 ส่ง 0
+  assert.deepStrictEqual(d.days.map((x) => x.carry).join(), '19,9,4');
+  assert.deepStrictEqual(d.days.map((x) => x.shipped).join(), '10,5,0');
+  assert.ok(Math.abs(d.days[0].clearPct - 10 / 19) < 1e-9);
+  // เลยกำหนด (D+1 = 2 ธ.ค.) ณ สิ้นวัน 3 ธ.ค. ยังไม่ส่ง → สินค้าหมด 4
+  assert.strictEqual(d.days[2].lateReasons['สินค้าหมด'], 4);
+  assert.strictEqual(d.days[1].lateReasons['สินค้าหมด'], undefined);
+  // สูตรรายวันต่อกันได้เหมือน Excel: carry(วันนี้) = carry(เมื่อวาน) - ส่ง(เมื่อวาน) + แจ้ง(วันนี้)
+  for (let i = 1; i < d.days.length; i++) assert.strictEqual(d.days[i].carry, d.days[i - 1].carry - d.days[i - 1].shipped + d.days[i].ordered);
 });
 
 t('shipTarget_ = วันนัดรับ หรือ D+1 · inRange_ รวมยอดยกมา', () => {

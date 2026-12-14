@@ -121,7 +121,8 @@
       </section>
       <section class="card panel span2">
         <details class="more" id="dailyMore"><summary><svg class="i chev"><use href="#i-chev"/></svg><svg class="i"><use href="#i-table"/></svg>ตารางรายวัน (แบบรายงานเดิม)</summary>
-          <div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>วันที่</th><th class="r">แจ้งเบิก</th><th class="r">ส่งออก</th><th class="r">ส่งทันกำหนด</th><th class="r">% ส่งทัน</th><th class="r">ค้างส่งสิ้นวัน</th></tr></thead><tbody id="dailyTbl"></tbody></table></div>
+          <p class="muted daily-note">รวมยอดยกมา = ค้างจากวันก่อน + แจ้งเบิกวันนี้ · % สำเร็จ = ส่งออกวันนั้น ÷ รวมยอดยกมา (สูตรเดียวกับไฟล์ Excel เดิม นับคันที่ส่งช้าด้วย) · เหตุผล = คันที่เลยกำหนดแล้วยังไม่ส่ง ณ สิ้นวัน</p>
+          <div class="daily-grid" id="dailyTbl"></div>
         </details>
       </section>
     </div>
@@ -459,7 +460,9 @@ window.API_URL = window.API_URL || '';
       '<div class="v num">' + v + (unit ? '<small>' + unit + '</small>' : '') + '</div><div class="ft">' + ft + '</div></div>';
     $('kpis').innerHTML = [
       tile('target', 'ส่งทันกำหนด', pct(k.onTimePct), '', n0(k.onTime) + ' จาก ' + n0(k.ordered) + ' คัน' +
-        '<div class="bar-track"><i style="width:' + Math.round((k.onTimePct || 0) * 100) + '%"></i></div>', true),
+        '<div class="bar-track"><i style="width:' + Math.round((k.onTimePct || 0) * 100) + '%"></i></div>' +
+        '<div class="alt" title="สูตรเดียวกับไฟล์ Excel เดิม: ส่งออกในช่วง ÷ (ยอดยกมาต้นช่วง + แจ้งเบิกในช่วง) นับคันที่ส่งช้าด้วย">% สำเร็จแบบรายงานเดิม <b class="num">' + pct(k.clearPct) + '</b>' +
+        '<span class="num">ส่ง ' + n0(k.shippedInRange) + ' ÷ (ยกมา ' + n0(k.opening) + ' + แจ้ง ' + n0(k.ordered) + ')</span></div>', true),
       tile('inbox', 'แจ้งเบิก', n0(k.ordered), 'คัน', n0(k.orders) + ' ใบสั่งขาย'),
       tile('box', 'ค้างส่ง', n0(k.pending), 'คัน', k.overdue ? '<span class="warnline">' + icon('alert', 'sm') + 'เกินกำหนด ' + n0(k.overdue) + ' คัน</span>' : 'ไม่มีรายการเกินกำหนด'),
       tile('truck', 'ระหว่างขนส่ง', n0(k.inTransit), 'คัน', 'ส่งสำเร็จ ' + n0(k.delivered) + ' · ไม่สำเร็จ ' + n0(k.failed)),
@@ -477,13 +480,27 @@ window.API_URL = window.API_URL || '';
 
     $('topPending').innerHTML = data.topPending.length ? data.topPending.map((x) => '<tr><td>' + esc(x.model) + '</td><td class="r num"><b>' + n0(x.qty) + '</b></td></tr>').join('')
       : '<tr><td colspan="2" class="muted">ไม่มีรายการค้างส่ง</td></tr>';
-    $('dailyTbl').innerHTML = data.days.filter((d) => d.ordered || d.shipped || d.backlog).map((d) =>
-      '<tr><td>' + dDay(d.date) + ' ' + dShort(d.date) + '</td><td class="r num">' + n0(d.ordered) + '</td><td class="r num">' + n0(d.shipped) + '</td><td class="r num">' + n0(d.onTime) + '</td><td class="r num">' +
-      (d.ordered ? pct(d.onTime / d.ordered) : '–') + '</td><td class="r num">' + (d.backlog == null ? '–' : n0(d.backlog)) + '</td></tr>').join('') ||
-      '<tr><td colspan="6" class="muted">ไม่มีข้อมูลในช่วงนี้</td></tr>';
+    $('dailyTbl').innerHTML = dailyTables(r);
     $('updated').textContent = '';
     if (TOUCH) $('dailyHint').textContent = 'จำนวนคัน · เส้น = ยอดค้างส่งสิ้นวัน · แตะแท่งดูตัวเลข แตะซ้ำเพื่อดูไทม์ไลน์วันนั้น';
     drawCharts(data);
+  }
+
+  // ตารางรายวันแบบไฟล์ Excel เดิม: แยกจักรยานไฟฟ้า / มอไซค์ไฟฟ้า ซ้าย-ขวา (เลือกประเภทแล้วเหลือตารางเดียว)
+  function dailyTables(r) {
+    const types = $('fType').value ? [$('fType').value] : field('ptype').options;
+    const reasonsTxt = (o) => Object.keys(o).sort((a, b) => o[b] - o[a]).map((x) => esc(x) + ' ' + n0(o[x])).join(' · ');
+    return types.map((t) => {
+      const dd = buildDashboard_(rows().filter((x) => x.ptype === t), r.from, r.to, todayStr()), k = dd.kpi;
+      const body = dd.days.filter((d) => d.carry != null && (d.carry || d.ordered || d.shipped)).map((d) =>
+        '<tr><td class="dt">' + dShort(d.date) + '</td><td class="r num">' + (d.ordered ? n0(d.ordered) : '') + '</td><td class="r num">' + n0(d.carry) + '</td><td class="r num">' + (d.shipped ? n0(d.shipped) : '') +
+        '</td><td class="r num">' + (d.shipped ? pct(d.clearPct) : '') + '</td><td class="why">' + reasonsTxt(d.lateReasons) + '</td></tr>').join('') ||
+        '<tr><td colspan="6" class="muted">ไม่มีข้อมูลในช่วงนี้</td></tr>';
+      const left = k.workload - k.shippedInRange;
+      return '<div class="daily"><h3>' + esc(t) + '</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>วันที่แจ้งเบิก</th><th class="r">แจ้งเบิก (คัน)</th><th class="r">รวมยอดยกมา (คัน)</th><th class="r">ส่งออก (คัน)</th><th class="r">% สำเร็จ</th><th>เหตุผลที่ไม่สำเร็จ / จำนวนคัน</th></tr></thead><tbody>' + body + '</tbody>' +
+        '<tfoot><tr><td>รวมช่วง</td><td class="r num">' + n0(k.ordered) + '</td><td class="r num">' + n0(k.workload) + '</td><td class="r num">' + n0(k.shippedInRange) + '</td><td class="r num">' + pct(k.clearPct) + '</td><td class="why">' +
+        (left > 0 ? 'ค้างสิ้นช่วง ' + n0(left) + ' คัน' : '') + (k.opening ? (left > 0 ? ' · ' : '') + 'ยกมาต้นช่วง ' + n0(k.opening) + ' คัน' : '') + '</td></tr></tfoot></table></div></div>';
+    }).join('');
   }
 
   function drawCharts(data) {
@@ -825,6 +842,16 @@ window.API_URL = window.API_URL || '';
       .catch((e) => { if (!onAuthError(e)) $('bulkErr').textContent = e.message; })
       .finally(() => busy($('btnSaveBulk'), false));
   });
+
+  // สถานะตามวันที่ (ฝั่งเซิร์ฟเวอร์ทำซ้ำใน beforeSave_): ใส่วันที่ส่งออก → ระหว่างขนส่ง · ใส่วันที่ถึงลูกค้า → ส่งสำเร็จ
+  function autoStatus(ev) {
+    const f = ev.currentTarget, s = f.status;
+    if (!s || !ev.target || (ev.target.name !== 'shipDate' && ev.target.name !== 'doneDate')) return;
+    if (f.doneDate && f.doneDate.value && (s.value === 'รอส่ง' || s.value === 'ระหว่างขนส่ง' || s.value === '')) s.value = 'ส่งสำเร็จ';
+    else if (f.shipDate && f.shipDate.value && s.value === 'รอส่ง') s.value = 'ระหว่างขนส่ง';
+  }
+  $('fRec').addEventListener('change', autoStatus);
+  $('fBulk').addEventListener('change', autoStatus);
 
   // ---------- แก้ไขรายการเดียว (สร้างจาก APP.FIELDS)
   function openRec(rec) {

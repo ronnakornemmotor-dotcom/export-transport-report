@@ -103,6 +103,17 @@ label.f input[disabled],label.f select[disabled],label.f textarea[disabled]{back
 .kpi .v small{font-size:var(--fs);font-weight:500;color:var(--text-2);margin-left:4px}
 .kpi .ft{font-size:var(--fs-sm);color:var(--text-2)}
 .kpi.hero .ic{background:var(--brand-soft);color:var(--brand)}
+.kpi .alt{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;color:var(--text-2)}
+.kpi .alt b{color:var(--text);font-size:var(--fs-lg);font-weight:600}
+.kpi .alt span{font-size:var(--fs-xs);width:100%}
+/* ตารางรายวันแบบรายงานเดิม: 2 ตาราง (จักรยาน | มอไซค์) */
+.daily-note{margin:12px 0 0;font-size:var(--fs-sm)}
+.dash>*,.daily-grid>*{min-width:0}
+.daily-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px;margin-top:12px}
+.daily h3{margin:0 0 8px;font-size:var(--fs);font-weight:600}
+.daily td.dt,.daily th{white-space:nowrap}
+.daily td.why{font-size:var(--fs-sm);color:var(--text-2);min-width:120px}
+.daily tfoot td{font-weight:600;border-top:2px solid var(--line);background:var(--surface-2)}
 .kpi .warnline{color:var(--warn);display:inline-flex;align-items:center;gap:4px}
 .bar-track{height:6px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:8px}
 .bar-track i{display:block;height:100%;background:var(--brand);border-radius:999px}

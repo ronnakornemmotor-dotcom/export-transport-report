@@ -45,6 +45,10 @@ const APP = {
 // throw new Error('ข้อความไทย') เพื่อปฏิเสธ · แก้ค่าใน rec ได้ · ctx = { records, id, old, user }
 function beforeSave_(rec, ctx) {
   rec.so = String(rec.so).toUpperCase();
+  // สถานะตามวันที่: มีวันที่ส่งออกแล้ว → อย่างน้อย "ระหว่างขนส่ง" · มีวันที่ถึงลูกค้า → "ส่งสำเร็จ"
+  // (ใน Excel เดิมสถานะมักถูกลืมอัปเดต ทำให้หน้ารายการแสดง "รอส่ง" ทั้งที่ส่งแล้ว)
+  if (rec.doneDate && (rec.status === 'รอส่ง' || rec.status === 'ระหว่างขนส่ง')) rec.status = 'ส่งสำเร็จ';
+  if (rec.shipDate && rec.status === 'รอส่ง') rec.status = 'ระหว่างขนส่ง';
   if (rec.shipDate && rec.shipDate < rec.orderDate) throw new Error('วันที่ส่งออกต้องไม่ก่อนวันที่แจ้งเบิก');
   if (rec.doneDate && rec.shipDate && rec.doneDate < rec.shipDate) throw new Error('วันที่ถึงลูกค้าต้องไม่ก่อนวันที่ส่งออก');
   if (rec.dueDate && rec.dueDate < rec.orderDate) throw new Error('วันลูกค้านัดรับต้องไม่ก่อนวันที่แจ้งเบิก');
@@ -262,20 +266,39 @@ function buildDashboard_(records, from, to, today) {
     amount: inPeriod.reduce((a, r) => a + (Number(r.amount) || 0), 0),
   };
   k.onTimePct = k.ordered ? k.onTime / k.ordered : null;
+  // % สำเร็จแบบรายงานเดิม (Excel "Sheet1 (เป้)"): ส่งออกในช่วง ÷ (ยอดยกมาต้นช่วง + แจ้งเบิกในช่วง)
+  // = เคลียร์งานในมือได้กี่ % (นับคันที่ส่งช้าด้วย) ต่างจาก onTimePct ที่ดูว่าส่งทันกำหนดหรือไม่
+  k.opening = sum(live.filter((r) => r.orderDate < from && (!r.shipDate || r.shipDate >= from)));
+  k.shippedInRange = sum(live.filter((r) => r.shipDate && r.shipDate >= from && r.shipDate <= to));
+  k.workload = k.opening + k.ordered;
+  k.clearPct = k.workload ? k.shippedInRange / k.workload : null;
   const lead = inPeriod.filter((r) => r.shipDate);
   const leadQty = sum(lead);
   k.leadDays = leadQty ? lead.reduce((a, r) => a + q(r) * Math.round((Date.parse(r.shipDate) - Date.parse(r.orderDate)) / 864e5), 0) / leadQty : null;
 
   // รายวัน: แจ้งเบิก · ส่งออก · ยอดค้างสิ้นวัน · ส่งทัน
+  // + แบบรายงานเดิม: carry = รวมยอดยกมา (ค้างจากวันก่อน + แจ้งวันนี้) · clearPct = ส่งออกวันนั้น ÷ carry
+  // · lateReasons = เหตุผลของคันที่เลยกำหนดแล้วยังไม่ส่ง ณ สิ้นวัน
   const days = [];
   for (let d = from; d <= to && days.length < 400; d = add(d, 1)) {
     const ord = live.filter((r) => r.orderDate === d);
+    const future = d > asOf;
+    const shipped = sum(live.filter((r) => r.shipDate === d));
+    const carry = future ? null : sum(live.filter((r) => r.orderDate <= d && (!r.shipDate || r.shipDate >= d)));
+    const lateReasons = {};
+    if (!future) live.filter((r) => r.orderDate <= d && (!r.shipDate || r.shipDate > d) && target(r) < d).forEach((r) => {
+      const x = r.reason || 'ยังไม่ระบุเหตุผล';
+      lateReasons[x] = (lateReasons[x] || 0) + q(r);
+    });
     days.push({
       date: d,
       ordered: sum(ord),
-      shipped: sum(live.filter((r) => r.shipDate === d)),
+      shipped: shipped,
       onTime: sum(ord.filter((r) => r.shipDate && r.shipDate <= target(r))),
-      backlog: d > asOf ? null : sum(live.filter((r) => r.orderDate <= d && (!r.shipDate || r.shipDate > d))),
+      backlog: future ? null : sum(live.filter((r) => r.orderDate <= d && (!r.shipDate || r.shipDate > d))),
+      carry: carry,
+      clearPct: carry ? shipped / carry : null,
+      lateReasons: lateReasons,
     });
   }
 
