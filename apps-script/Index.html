@@ -32,6 +32,7 @@
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
   <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
@@ -125,6 +126,8 @@
   <main class="wrap view" id="vReport" hidden>
     <div class="toolbar">
       <span class="muted grow" id="reportNote">รายงานส่งสินค้าประจำวัน · ส่งภายในวันแจ้งเบิกหรือวันถัดไป · คลิกแถวเพื่อกรอกหรือแก้ยอด</span>
+      <label class="sw"><input type="checkbox" id="swHow"><span class="sw-t" aria-hidden="true"></span>แสดงวิธีคิด</label>
+      <button class="btn" id="btnImg"><svg class="i"><use href="#i-image"/></svg>บันทึกรูปภาพ</button>
       <button class="btn" id="btnCsv"><svg class="i"><use href="#i-download"/></svg>ส่งออก CSV</button>
     </div>
     <div class="daily-grid" id="dailyTbl"></div>
@@ -150,6 +153,12 @@
     <button data-go="users" class="adm"><svg class="i"><use href="#i-users"/></svg>ผู้ใช้</button>
   </nav>
 </div>
+
+<!-- วิธีคิดของ 1 วัน × 1 ประเภท (กดที่ % ทัน D+1 ในตารางรายวัน) -->
+<dialog id="dHow"><div class="hd"><div class="t"><h3 id="howTitle">วิธีคิด</h3><div class="muted" id="howSub"></div></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="bd"><ol class="how-steps" id="howBody"></ol></div>
+  <div class="ft"><span class="grow"></span><button type="button" class="btn" id="btnHowEdit" hidden><svg class="i"><use href="#i-edit"/></svg>แก้ยอดวันนี้</button><button type="button" class="btn primary" data-close>ปิด</button></div>
+</dialog>
 
 <!-- กรอกยอดรายวัน (E-Bike + E-Motor ของวันเดียวกัน) -->
 <dialog id="dDay" class="wide"><form id="fDay" method="dialog">
@@ -504,25 +513,78 @@ window.API_URL = window.API_URL || '';
 
   // ================================================================ รายงานรายวัน (หน้าตาเดียวกับชีต Sheet1 (เป้))
   const reasonsTxt = (list) => list.map((x) => esc(x.reason) + (x.qty ? ' ' + n0(x.qty) + ' คัน' : '')).join(', ');
+  // ข้อความวิธีคิดสั้น ๆ ของ 1 วัน (ใช้ทั้งตารางและรูปภาพ)
+  function howOf(d) {
+    const o = d.ordered || 0, a = d.alloc;
+    const parts = a ? [['ของเมื่อวาน', a.yest], ['ของวันนี้', a.today], ['ค้างเก่า', a.old], ['เกินยอด', a.over]].filter((x) => x[1]).map((x) => x[0] + ' ' + n0(x[1])) : [];
+    return {
+      carry: d.opening != null ? 'ตั้งต้น ' + n0(d.opening) + ' + ' + n0(o) : n0(d.prev.carry) + ' − ' + n0(d.prev.shipped) + ' + ' + n0(o),
+      ontime: d.ordered ? n0(d.same) + ' + ' + n0(d.next) : '',
+      pct: d.ordered && !d.pending ? n0(d.ontime) + ' ÷ ' + n0(d.ordered) : '',
+      alloc: a && parts.length ? 'ส่ง ' + n0(d.shipped) + ' = ' + parts.join(' + ') : '',
+      late: d.ordered && !d.pending && d.waiting > 0 ? 'ไม่ทัน D+1 ' + n0(d.waiting) + ' คัน' : '',
+    };
+  }
+  let SHOW_HOW = store.get('how') === '1';
+  $('swHow').checked = SHOW_HOW;
+  $('swHow').addEventListener('change', () => { SHOW_HOW = $('swHow').checked; store.set('how', SHOW_HOW ? '1' : '0'); renderReport(); });
   function renderReport() {
     const today = todayStr();
+    const sub = (txt) => (SHOW_HOW && txt ? '<small class="how">' + esc(txt) + '</small>' : '');
     $('dailyTbl').innerHTML = shownTypes().map((t) => {
       const rp = report(t), u = rp.sum;
       const body = rp.days.length ? rp.days.slice().map((d) => {
-        const miss = !d.id && d.date <= today;
+        const miss = !d.id && d.date <= today, h = howOf(d);
+        const howWhy = SHOW_HOW ? [h.alloc, h.late].filter(Boolean).map((x) => '<small class="how">' + esc(x) + '</small>').join('') : '';
         return '<tr class="click' + (miss ? ' miss' : '') + '" data-day="' + d.date + '"><td class="dt">' + dShort(d.date) + '</td><td class="wd">' + dDay(d.date) + '</td>' +
           '<td class="r num">' + (d.ordered != null ? n0(d.ordered) : '') + '</td>' +
-          '<td class="r num">' + n0(d.carry) + (d.opening != null ? '<span class="opn" title="ยอดยกมาตั้งต้น ' + n0(d.opening) + ' คัน">ตั้งต้น</span>' : '') + '</td>' +
+          '<td class="r num">' + n0(d.carry) + (d.opening != null ? '<span class="opn" title="ยอดยกมาตั้งต้น ' + n0(d.opening) + ' คัน">ตั้งต้น</span>' : '') + sub(h.carry) + '</td>' +
           '<td class="r num">' + (d.shipped != null ? n0(d.shipped) : '') + '</td>' +
-          '<td class="r num">' + (d.ordered ? n0(d.ontime) : '') + '</td><td class="r num pc">' + (d.pending ? '<span class="muted">รอผล</span>' : d.pct != null ? pct(d.pct) : '') + '</td>' +
-          '<td class="why">' + reasonsTxt(d.reasons) + (d.note ? (d.reasons.length ? ' · ' : '') + '<span class="muted">' + esc(d.note) + '</span>' : '') + (miss ? '<span class="muted">ยังไม่บันทึก</span>' : '') + '</td></tr>';
+          '<td class="r num">' + (d.ordered ? n0(d.ontime) : '') + sub(h.ontime) + '</td>' +
+          '<td class="r num pc"><button type="button" class="howlink" data-how="' + d.date + '" title="ดูวิธีคิดของวันนี้">' + (d.pending ? '<span class="muted">รอผล</span>' : d.pct != null ? pct(d.pct) : '<span class="muted">–</span>') + '</button>' + sub(h.pct) + '</td>' +
+          '<td class="why">' + reasonsTxt(d.reasons) + (d.note ? (d.reasons.length ? ' · ' : '') + '<span class="muted">' + esc(d.note) + '</span>' : '') + (miss ? '<span class="muted">ยังไม่บันทึก</span>' : '') + howWhy + '</td></tr>';
       }).join('') : '<tr><td colspan="8" class="muted">ไม่มีวันในช่วงนี้</td></tr>';
-      return '<div class="daily card"><h3>' + esc(D.app.types[t] || t) + ' <span class="muted">หน่วย: คัน</span></h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th colspan="2">วันที่แจ้งเบิก</th><th class="r">Order<br>แจ้งเบิก</th><th class="r">รวม<br>ยอดยกมา</th><th class="r">ส่งออก</th><th class="r" title="แจ้งเบิกของวันนั้นที่ส่งได้ภายในวันถัดไป">ทัน<br>D+1</th><th class="r">%<br>ทัน D+1</th><th>เหตุผลที่ไม่สำเร็จ<br>/ จำนวนคัน</th></tr></thead><tbody>' + body + '</tbody>' +
-        '<tfoot><tr><td colspan="2">รวมช่วง</td><td class="r num">' + n0(u.ordered) + '</td><td class="r num">' + n0(u.workload) + '</td><td class="r num">' + n0(u.shipped) + '</td><td class="r num">' + n0(u.ontime) + '</td><td class="r num">' + pct(u.pct) + '</td><td class="why">ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + (u.pending ? ' · รอผล ' + n0(u.pending) + ' คัน' : '') + '</td></tr></tfoot></table></div></div>';
+      return '<div class="daily card ' + (t === 'E-Motor' ? 't-motor' : 't-bike') + '" data-t="' + esc(t) + '"><h3><span class="tdot"></span>' + esc(D.app.types[t] || t) + ' <span class="muted">หน่วย: คัน</span></h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th colspan="2">วันที่แจ้งเบิก</th><th class="r">Order<br>แจ้งเบิก</th><th class="r">รวม<br>ยอดยกมา</th><th class="r">ส่งออก</th><th class="r" title="แจ้งเบิกของวันนั้นที่ส่งได้ภายในวันถัดไป">ทัน<br>D+1</th><th class="r">%<br>ทัน D+1</th><th>เหตุผลที่ไม่สำเร็จ<br>/ จำนวนคัน</th></tr></thead><tbody>' + body + '</tbody>' +
+        '<tfoot><tr><td colspan="2">รวมช่วง</td><td class="r num">' + n0(u.ordered) + '</td><td class="r num">' + n0(u.workload) + sub('ยกมา ' + n0(u.opening) + ' + ' + n0(u.ordered)) + '</td><td class="r num">' + n0(u.shipped) + '</td><td class="r num">' + n0(u.ontime) + '</td><td class="r num">' + pct(u.pct) + sub(u.due ? n0(u.ontime) + ' ÷ ' + n0(u.due) : '') + '</td><td class="why">ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + (u.pending ? ' · รอผล ' + n0(u.pending) + ' คัน' : '') + '</td></tr></tfoot></table></div></div>';
     }).join('');
-    $('reportNote').textContent = 'รายงานส่งสินค้าประจำวัน · ส่งภายในวันแจ้งเบิกหรือวันถัดไป' + (D.can.saveRecords ? ' · คลิกแถวเพื่อกรอกหรือแก้ยอด' : '');
+    $('reportNote').textContent = 'รายงานส่งสินค้าประจำวัน · ส่งภายในวันแจ้งเบิกหรือวันถัดไป · กดที่ % เพื่อดูวิธีคิด' + (D.can.saveRecords ? ' · คลิกแถวเพื่อกรอกหรือแก้ยอด' : '');
   }
-  $('dailyTbl').addEventListener('click', (ev) => { const tr = ev.target.closest('[data-day]'); if (tr && D.can.saveRecords) openDay(tr.dataset.day); });
+  $('dailyTbl').addEventListener('click', (ev) => {
+    const hw = ev.target.closest('[data-how]');
+    if (hw) { openHow(hw.closest('[data-t]').dataset.t, hw.dataset.how); return; }
+    const tr = ev.target.closest('[data-day]'); if (tr && D.can.saveRecords) openDay(tr.dataset.day);
+  });
+  // กล่องอธิบายวิธีคิดทีละขั้นของ 1 วัน × 1 ประเภท
+  let HOW_DAY = null;
+  function openHow(t, date) {
+    const d = report(t).days.filter((x) => x.date === date)[0];
+    if (!d) return;
+    HOW_DAY = date;
+    const o = d.ordered || 0, a = d.alloc, nx = addDays_(date, 1), yd = addDays_(date, -1);
+    const b = (v) => '<b class="num">' + n0(v) + '</b>';
+    const step = (title, body) => '<li><div class="hs-t">' + title + '</div><div class="hs-b">' + body + '</div></li>';
+    const html = [
+      step('รวมยอดยกมา (งานที่ต้องส่งทั้งหมดของวันนี้)', d.opening != null
+        ? 'ยอดยกมาตั้งต้น ' + b(d.opening) + ' + แจ้งเบิกวันนี้ ' + b(o) + ' = ' + b(d.carry) + ' คัน'
+        : 'รวมยอดยกมาเมื่อวาน ' + b(d.prev.carry) + ' − ส่งออกเมื่อวาน ' + b(d.prev.shipped) + ' + แจ้งเบิกวันนี้ ' + b(o) + ' = ' + b(d.carry) + ' คัน'),
+      step('ยอดส่งออกวันนี้ ' + n0(d.shipped || 0) + ' คัน ระบบจับคู่ตามลำดับ', !a ? 'วันนี้ไม่มีส่งออก'
+        : '<ol class="hs-alloc"><li>แจ้งเบิกของเมื่อวาน (' + esc(dShort(yd)) + ') ' + b(a.yest) + ' คัน <span class="muted">— วันนี้คือวันสุดท้ายที่ยังทัน</span></li>' +
+          '<li>แจ้งเบิกของวันนี้ ' + b(a.today) + ' คัน</li>' +
+          '<li>ค้างเก่า ' + b(a.old) + ' คัน <span class="muted">— ส่งช้า ไม่นับทัน</span></li>' +
+          (a.over ? '<li>เกินยอดที่มี ' + b(a.over) + ' คัน <span class="muted">— ตรวจตัวเลขอีกครั้ง</span></li>' : '') + '</ol>'),
+      step('ทัน D+1 ของแจ้งเบิกวันนี้', !d.ordered ? 'วันนี้ไม่มีแจ้งเบิก จึงไม่มี %'
+        : 'ส่งวันนี้ ' + b(d.same) + ' + ส่งวันถัดไป (' + esc(dShort(nx)) + ') ' + b(d.next) + ' = ' + b(d.ontime) + ' คัน จากแจ้งเบิก ' + b(o) + ' คัน<br>' +
+          (d.pending ? '<span class="tag warn">รอผล</span> ยังไม่มียอดส่งออกของวันที่ ' + esc(dShort(nx)) + ' จึงยังไม่นับในรวม'
+            : '% ทัน D+1 = ' + b(d.ontime) + ' ÷ ' + b(o) + ' = <b class="num">' + pct(d.pct) + '</b>' + (d.waiting ? ' · ไม่ทัน ' + b(d.waiting) + ' คัน (ส่งช้าหรือยังค้าง)' : ''))),
+      step('ค้างยกไปวันถัดไป', 'รวมยอดยกมา ' + b(d.carry) + ' − ส่งออกวันนี้ ' + b(d.shipped || 0) + ' = ' + b(d.left) + ' คัน'),
+    ];
+    $('howTitle').textContent = 'วิธีคิด · ' + (D.app.types[t] || t);
+    $('howSub').textContent = dDay(date) + ' ' + dLong(date);
+    $('howBody').innerHTML = html.join('');
+    $('btnHowEdit').hidden = !D.can.saveRecords;
+    $('dHow').showModal();
+  }
+  $('btnHowEdit').addEventListener('click', () => { $('dHow').close(); openDay(HOW_DAY); });
 
   // ส่งออก CSV ตามที่แสดง (เปิดใน Excel ได้ภาษาไทยถูก)
   $('btnCsv').addEventListener('click', () => {
@@ -539,6 +601,140 @@ window.API_URL = window.API_URL || '';
     a.download = 'รายงานส่งออก_' + D.range.from + '_' + D.range.to + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
   });
+
+  // บันทึกรายงานรายวันเป็นรูป PNG (วาดเองบน canvas: ได้ตารางเต็มแม้บนมือถือ ไม่ต้องพึ่งไลบรารีภายนอก)
+  // มือถือที่แชร์ไฟล์ได้ → เปิดเมนูแชร์ (ส่ง LINE ได้ทันที) · นอกนั้นดาวน์โหลด
+  $('btnImg').addEventListener('click', () => {
+    const btn = $('btnImg');
+    btn.disabled = true;
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(reportImage).then((blob) => {
+      const name = 'รายงานส่งออก_' + D.range.from + '_' + D.range.to + '.png';
+      const file = window.File ? new File([blob], name, { type: 'image/png' }) : null;
+      if (TOUCH && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        return navigator.share({ files: [file], title: 'รายงานส่งสินค้าประจำวัน' }).catch((e) => { if (e && e.name !== 'AbortError') saveBlob(blob, name); });
+      }
+      saveBlob(blob, name);
+    }).catch((e) => toast('บันทึกรูปไม่สำเร็จ: ' + (e && e.message ? e.message : e))).then(() => { btn.disabled = false; });
+  });
+  function saveBlob(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  function reportImage() {
+    const types = shownTypes(), today = todayStr(), font = css('--font') || 'sans-serif';
+    const C = { text: css('--text'), text2: css('--text-2'), line: css('--line'), surf: '#ffffff', bg: css('--bg') };
+    const TC = { 'E-Bike': [css('--bike'), css('--bike-deep'), css('--bike-soft')], 'E-Motor': [css('--motor'), css('--motor-deep'), css('--motor-soft')] };
+    // คอลัมน์: [หัว 2 บรรทัด, กว้าง, ชิดขวา]
+    const COLS = [['วันที่', 'แจ้งเบิก', 88], ['วัน', '', 38], ['Order', 'แจ้งเบิก', 64, 1], ['รวม', 'ยอดยกมา', 72, 1], ['ส่งออก', '', 60, 1], ['ทัน', 'D+1', 50, 1], ['%', 'ทัน D+1', 70, 1], ['เหตุผลที่ไม่สำเร็จ', '/ จำนวนคัน', 210]];
+    const TW = COLS.reduce((a, c) => a + c[2], 0), PAD = 32, GAP = 24, LH = 17;
+    const W = PAD * 2 + TW * types.length + GAP * (types.length - 1);
+    const cv = document.createElement('canvas'), g = cv.getContext('2d');
+    const f = (size, bold) => (bold ? '600 ' : '400 ') + size + 'px ' + font;
+    // ตัดข้อความเป็นบรรทัดตามความกว้าง (ภาษาไทยไม่มีเว้นวรรค → ตัดทีละตัวอักษรเมื่อจำเป็น) · เกิน max บรรทัดใส่ …
+    const seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+    const wrap = (txt, w, max) => {
+      const out = []; let cur = '';
+      const toks = seg ? Array.from(seg.segment(String(txt || '')), (x) => x.segment) : Array.from(String(txt || ''));
+      for (const tk of toks) {
+        if (g.measureText(cur + tk).width <= w || !cur) {
+          if (g.measureText(tk).width > w) { for (const ch of Array.from(tk)) { if (g.measureText(cur + ch).width > w && cur) { out.push(cur); cur = ''; } cur += ch; } } else cur += tk;
+        } else { out.push(cur.trimEnd()); cur = tk.trim() ? tk : ''; }
+      }
+      if (cur) out.push(cur);
+      if (out.length > max) { out.length = max; out[max - 1] = out[max - 1].replace(/.{0,2}$/, '') + '…'; }
+      return out;
+    };
+    const tables = types.map((t) => {
+      const rp = report(t), u = rp.sum;
+      g.font = f(12.5);
+      const rows = rp.days.map((d) => {
+        const miss = !d.id && d.date <= today;
+        const why = d.reasons.map((x) => x.reason + (x.qty ? ' ' + n0(x.qty) + ' คัน' : '')).join(', ') + (d.note ? (d.reasons.length ? ' · ' : '') + d.note : '') + (miss ? 'ยังไม่บันทึก' : '');
+        const h = howOf(d);
+        let lines = wrap(why, COLS[7][2] - 16, 3);
+        if (SHOW_HOW) { g.font = f(11); [h.alloc, h.late].filter(Boolean).forEach((x) => { lines = lines.concat(wrap(x, COLS[7][2] - 16, 2).map((ln) => '\u0001' + ln)); }); g.font = f(12.5); }
+        return { miss: miss, lines: lines, subs: SHOW_HOW ? ['', '', '', h.carry, '', h.ontime, h.pct] : null, h: Math.max(SHOW_HOW ? 44 : 30, lines.length * LH + 13),
+          cells: [dShort(d.date), dDay(d.date), d.ordered != null ? n0(d.ordered) : '', n0(d.carry), d.shipped != null ? n0(d.shipped) : '', d.ordered ? n0(d.ontime) : '', d.pending ? 'รอผล' : d.pct != null ? pct(d.pct) : ''] };
+      });
+      const foot = ['รวมช่วง', '', n0(u.ordered), n0(u.workload), n0(u.shipped), n0(u.ontime), pct(u.pct)];
+      const footSubs = SHOW_HOW ? ['', '', '', 'ยกมา ' + n0(u.opening) + ' + ' + n0(u.ordered), '', '', u.due ? n0(u.ontime) + ' ÷ ' + n0(u.due) : ''] : null;
+      const footWhy = wrap('ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + (u.pending ? ' · รอผล ' + n0(u.pending) + ' คัน' : ''), COLS[7][2] - 16, 3);
+      const fh = Math.max(SHOW_HOW ? 46 : 34, footWhy.length * LH + 15);
+      return { t: t, rows: rows, foot: foot, footSubs: footSubs, footWhy: footWhy, fh: fh, h: 40 + 46 + rows.reduce((a, r) => a + r.h, 0) + fh };
+    });
+    g.font = f(12);
+    const noteTxt = 'รวมยอดยกมา = รวมยอดยกมาเมื่อวาน − ส่งออกเมื่อวาน + แจ้งเบิกวันนี้ · ทัน D+1 = แจ้งเบิกของวันนั้นที่ส่งได้ภายในวันเดียวกันหรือวันถัดไป (ระบบจับคู่: ยอดส่งแต่ละวันตัดให้แจ้งเบิกของเมื่อวานก่อน แล้วของวันนี้ แล้วจึงค้างเก่า) · % ทัน D+1 = ทัน D+1 ÷ แจ้งเบิก · รอผล = ยังไม่มียอดส่งออกของวันถัดไป';
+    const note = wrap(noteTxt, W - PAD * 2, 4);
+    const HEAD = 84, H = HEAD + Math.max.apply(null, tables.map((x) => x.h)) + 20 + note.length * 18 + PAD;
+    const S = 2;
+    cv.width = W * S; cv.height = H * S;
+    g.scale(S, S);
+    g.fillStyle = C.surf; g.fillRect(0, 0, W, H);
+    g.textBaseline = 'middle';
+    // หัวรายงาน: โลโก้ + ชื่อ + ช่วงวันที่
+    const logo = document.querySelector('.brand img');
+    let tx = PAD;
+    if (logo && logo.complete && logo.naturalWidth) { const lh = 34, lw = lh * logo.naturalWidth / logo.naturalHeight; g.drawImage(logo, PAD, 24, lw, lh); tx += lw + 16; }
+    g.fillStyle = C.text; g.font = f(21, true); g.fillText('รายงานส่งสินค้าประจำวัน', tx, 34);
+    g.fillStyle = C.text2; g.font = f(13);
+    g.fillText(dLong(D.range.from) + ' – ' + dLong(D.range.to) + ' · ข้อมูล ณ ' + dShort(D.updated.slice(0, 10)) + ' ' + D.updated.slice(11, 16) + ' น. · หน่วย: คัน', tx, 56);
+    g.fillStyle = C.line; g.fillRect(PAD, HEAD - 8, W - PAD * 2, 1);
+    tables.forEach((tb, i) => {
+      const c = TC[tb.t] || [C.text2, C.text, C.bg], x0 = PAD + i * (TW + GAP);
+      let y = HEAD + 4;
+      // ชื่อประเภท
+      g.fillStyle = c[0]; g.fillRect(x0, y, TW, 4);
+      g.beginPath(); g.roundRect ? g.roundRect(x0, y + 15, 12, 12, 3) : g.rect(x0, y + 15, 12, 12); g.fill();
+      g.fillStyle = C.text; g.font = f(15, true); g.fillText(D.app.types[tb.t] || tb.t, x0 + 20, y + 22);
+      y += 36;
+      // หัวตาราง
+      g.fillStyle = c[1]; g.fillRect(x0, y, TW, 46);
+      g.fillStyle = '#ffffff'; g.font = f(12, true);
+      let cx = x0;
+      COLS.forEach((col) => {
+        const ax = col[3] ? cx + col[2] - 8 : cx + 8;
+        g.textAlign = col[3] ? 'right' : 'left';
+        if (col[1]) { g.fillText(col[0], ax, y + 15); g.fillText(col[1], ax, y + 31); } else g.fillText(col[0], ax, y + 23);
+        cx += col[2];
+      });
+      y += 46;
+      const drawRow = (cells, whyLines, h, opts, subs) => {
+        if (opts.bg) { g.fillStyle = opts.bg; g.fillRect(x0, y, TW, h); }
+        let cx2 = x0;
+        COLS.forEach((col, k) => {
+          if (k < 7) {
+            const v = cells[k];
+            g.textAlign = col[3] ? 'right' : 'left';
+            g.font = f(12.5, opts.bold || k === 6);
+            g.fillStyle = opts.muted || k === 1 || v === 'รอผล' ? C.text2 : C.text;
+            if (v) g.fillText(v, col[3] ? cx2 + col[2] - 8 : cx2 + 8, y + 15);
+            if (subs && subs[k]) { g.font = f(10.5); g.fillStyle = C.text2; g.fillText(subs[k], col[3] ? cx2 + col[2] - 8 : cx2 + 8, y + 31); }
+          } else {
+            g.textAlign = 'left';
+            whyLines.forEach((ln, j) => {
+              const how = ln.charAt(0) === '\u0001';
+              g.font = how ? f(11) : f(opts.bold ? 12.5 : 12, opts.bold); g.fillStyle = opts.bold && !how ? C.text : C.text2;
+              g.fillText(how ? ln.slice(1) : ln, cx2 + 8, y + 15 + j * LH);
+            });
+          }
+          cx2 += col[2];
+        });
+        y += h;
+        g.fillStyle = opts.border || C.line; g.fillRect(x0, y - 1, TW, opts.border ? 2 : 1);
+      };
+      tb.rows.forEach((r) => drawRow(r.cells, r.lines, r.h, { muted: r.miss }, r.subs));
+      y -= 1;
+      g.fillStyle = c[0]; g.fillRect(x0, y, TW, 2); y += 2;
+      drawRow(tb.foot, tb.footWhy, tb.fh, { bg: c[2], bold: true, border: c[0] }, tb.footSubs);
+    });
+    g.textAlign = 'left'; g.fillStyle = C.text2; g.font = f(12);
+    const ny = HEAD + Math.max.apply(null, tables.map((x) => x.h)) + 24;
+    note.forEach((ln, j) => g.fillText(ln, PAD, ny + j * 18));
+    return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('สร้างรูปไม่ได้'))), 'image/png'));
+  }
 
   // ================================================================ กรอกยอดรายวัน
   function openDay(date) {

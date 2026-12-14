@@ -89,6 +89,13 @@ t('dailyReport_ % ทัน D+1 (ระบบจับคู่: ส่งขอ
   // ช่วงกลางเดือนใช้ผลการจับคู่ต่อจากวันก่อนช่วง และดูยอดส่งของวันถัดจากช่วง
   const mid = run('dailyReport_')(decRows('E-Bike'), '2026-12-09', '2026-12-11', '2026-12-14');
   assert.deepStrictEqual([mid.sum.ontime, mid.sum.due], [117 + 62 + 42, 275]);
+  // รายละเอียดวิธีคิด (แสดงในตาราง/กล่องวิธีคิด): 4 ธ.ค. ยกมา 97 − 0 + 88 · ส่ง 75 = เมื่อวาน 36 + วันนี้ 39 · ทัน = 39 วันเดียวกัน + 20 วันถัดไป
+  const d4 = b.days[3];
+  assert.deepStrictEqual([d4.prev.carry, d4.prev.shipped, d4.before, d4.carry], [97, 0, 97, 185]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(d4.alloc)), { yest: 36, today: 39, old: 0, over: 0 });
+  assert.deepStrictEqual([d4.same, d4.next, d4.ontime, d4.waiting], [39, 20, 59, 29]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(b.days[5].alloc)), { yest: 0, today: 0, old: 24, over: 0 }, '6 ธ.ค. ส่งค้างเก่าของ 2 ธ.ค.');
+  assert.strictEqual(b.days[2].alloc, null, 'วันที่ไม่มีส่งออก');
   // ส่งครบในวันเดียวกัน = รู้ผลเลย ไม่ต้องรอวันถัดไป
   const full = run('dailyReport_')([{ date: '2026-12-14', ordered: 6, shipped: 6 }], '2026-12-14', '2026-12-14', '2026-12-14');
   assert.deepStrictEqual([full.days[0].pending, full.sum.pct], [false, 1]);

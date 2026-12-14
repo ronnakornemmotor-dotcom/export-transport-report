@@ -242,34 +242,40 @@ function dailyReport_(records, from, to, today) {
   let carry = 0, prevShipped = 0;
   // คิวแจ้งเบิกที่ยังไม่ได้ส่ง: { day, qty, ontime } · day '' = ยอดยกมาตั้งต้น (นับเป็นค้างเก่า)
   let queue = [];
-  const bucket = {};
+  const bucket = {}, alloc = {};
+  // ตัดยอดส่งออกของวัน d · เก็บรายละเอียดไว้แสดงวิธีคิด: alloc[d] = ส่งให้ {yest เมื่อวาน, today วันนี้, old ค้างเก่า, over เกินยอดที่มี}
+  //   bucket[วันแจ้งเบิก] = { same ส่งวันเดียวกัน, next ส่งวันถัดไป, late ส่งช้ากว่านั้น }
   const shipDay = (d, qty) => {
-    const yest = add(d, -1);
+    const yest = add(d, -1), a = { yest: 0, today: 0, old: 0, over: 0 };
     const order = queue.filter((b) => b.day === yest).concat(queue.filter((b) => b.day === d), queue.filter((b) => b.day !== yest && b.day !== d));
     order.forEach((b) => {
       const m = Math.min(qty, b.qty);
       if (m <= 0) return;
       b.qty -= m; qty -= m;
-      if (b.day === d || b.day === yest) b.ontime += m;
+      if (b.day === d) { b.ontime += m; b.same += m; a.today += m; } else if (b.day === yest) { b.ontime += m; b.next += m; a.yest += m; } else { b.late += m; a.old += m; }
     });
+    a.over = qty;
+    alloc[d] = a;
     queue = queue.filter((b) => b.qty > 0);
   };
   const endDay = lastDay < to ? lastDay : to;
   for (let d = start; d <= add(endDay, 1); d = add(d, 1)) {
     const r = byDate[d] || null;
     const ordered = r ? num(r.ordered) : null, shipped = r ? num(r.shipped) : null, opening = r ? num(r.opening) : null;
-    if (opening != null) queue = opening > 0 ? [{ day: '', qty: opening, ontime: 0 }] : [];
-    if (ordered) { bucket[d] = { day: d, qty: ordered, ontime: 0 }; queue.push(bucket[d]); }
+    if (opening != null) queue = opening > 0 ? [{ day: '', qty: opening, ontime: 0, same: 0, next: 0, late: 0 }] : [];
+    if (ordered) { bucket[d] = { day: d, qty: ordered, ontime: 0, same: 0, next: 0, late: 0 }; queue.push(bucket[d]); }
     if (shipped) shipDay(d, shipped);
     if (d > endDay) break;   // วันถัดไปใช้แค่ตัดยอดให้วันสุดท้าย
     const before = opening != null ? opening : carry - prevShipped;
+    const prev = { carry: carry, shipped: prevShipped };   // ใช้แสดงวิธีคิด: รวมยอดยกมาเมื่อวาน − ส่งออกเมื่อวาน
     carry = before + (ordered || 0);
     prevShipped = shipped || 0;
     if (d < from) continue;
     if (sum.opening == null) sum.opening = before;
     const reasons = r ? parse(r.reasons) : [];
     days.push({ date: d, id: r ? r.id : '', ordered: ordered, carry: carry, shipped: shipped, opening: opening,
-      reasons: reasons, note: r ? r.note || '' : '', left: carry - (shipped || 0), ontime: null, pct: null, pending: false });
+      reasons: reasons, note: r ? r.note || '' : '', left: carry - (shipped || 0), ontime: null, pct: null, pending: false,
+      before: before, prev: prev, alloc: alloc[d] || null, same: 0, next: 0, waiting: 0 });
     sum.ordered += ordered || 0; sum.shipped += shipped || 0;
     if (r) sum.entered++;
     reasons.forEach((x) => { sum.reasons[x.reason] = (sum.reasons[x.reason] || 0) + (x.qty || 0); });
@@ -278,7 +284,8 @@ function dailyReport_(records, from, to, today) {
   days.forEach((x) => {
     if (!x.ordered) return;
     const next = add(x.date, 1), nr = byDate[next];
-    x.ontime = bucket[x.date] ? bucket[x.date].ontime : 0;
+    const bk = bucket[x.date] || { ontime: 0, same: 0, next: 0, qty: 0 };
+    x.ontime = bk.ontime; x.same = bk.same; x.next = bk.next; x.waiting = x.ordered - bk.ontime;   // waiting = ยังไม่ส่งภายใน D+1 (ส่งช้าหรือยังค้าง)
     x.pending = x.ontime < x.ordered && !(next < today || (nr && num(nr.shipped) != null));   // ส่งครบแล้ว = รู้ผลทันที
     if (x.pending) { sum.pending += x.ordered; return; }
     x.pct = x.ontime / x.ordered;
