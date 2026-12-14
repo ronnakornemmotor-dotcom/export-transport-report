@@ -29,7 +29,7 @@ function build(opts) {
   const appName = g.run('APP.NAME');
   const shared = g.run('sharedClientCode_()');
   const styles = fs.readFileSync(path.join(src, 'Styles.html'), 'utf8');
-  let html = fs.readFileSync(path.join(src, 'Index.html'), 'utf8');
+  let html = fs.readFileSync(path.join(src, 'Index.html'), 'utf8').replace(/\r\n/g, '\n');
   const swap = (from, to) => {
     if (html.indexOf(from) < 0) throw new Error('ไม่พบ ' + from + ' ใน Index.html');
     html = html.split(from).join(to);
