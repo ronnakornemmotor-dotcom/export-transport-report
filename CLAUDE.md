@@ -15,10 +15,11 @@ repo: `ronnakornemmotor-dotcom/export-transport-report` (public) · หน้า
 หน้าเว็บ (apps-script/Index.html + Styles.html)
   ├─ GitHub Pages (dist/pages, build ด้วย Actions) → fetch POST text/plain {action,args} → URL /exec → doPost → handlePost_
   └─ เปิด URL /exec ตรง ๆ ก็ได้ → google.script.run.<ฟังก์ชัน>(token, ...)
-Google Apps Script (apps-script/Code.gs) ผูกกับ Google Sheet: DAILY · USERS · LOG
+Google Apps Script (apps-script/Code.gs) ผูกกับ Google Sheet: DAILY · ISSUES · USERS · LOG
 ```
 - 1 แถวในชีต DAILY = ยอดของ 1 วัน × 1 ประเภท (E-Bike / E-Motor) · กรอกเฉพาะ แจ้งเบิก · ส่งออก (คันที่ส่งไปในวันนั้น หัวคอลัมน์ "ส่งออก") · ยอดยกมาตั้งต้น (ไม่บังคับ) · เหตุผล (`"สินค้าหมด=8; ลูกค้าระบุวันรับ"`) · หมายเหตุ
 - ชีต DATA (แบบรายใบสั่งขาย รุ่นก่อน) ไม่ถูกใช้แล้ว
+- ชีต ISSUES = ปัญหาค้าง (เพิ่ม 15 ธ.ค.69 ตามคำถามเจ้านาย "ปัญหาคืออะไร ใครรับผิดชอบ รับของเมื่อไร"): 1 แถว = 1 เรื่อง (ประเภท · ปัญหาจาก `APP.REASONS` · รุ่น `normModel_` · ขาดกี่คัน · ผู้รับผิดชอบ (ข้อความ) · กำหนดรับ · คำตอบล่าสุด · สถานะ ค้าง/ปิดแล้ว · ประวัติคำตอบ JSON) · ค้างจนกว่าจะกดปิด · แยกจากยอดรายวันและไม่กระทบ KPI · `saveIssue` (admin/staff) ต่อท้ายประวัติเมื่อกำหนดรับหรือคำตอบเปลี่ยน · `deleteIssue` (admin) · getData ส่ง `issues` ที่ค้างในช่วง (`issuesInRange_`) + `models` สำหรับแนะนำรุ่น
 - เข้าใช้ด้วย **PIN 6 หลักอย่างเดียว** (ไม่มีช่องชื่อผู้ใช้) · PIN ของแต่ละคนห้ามซ้ำกัน → `findUserByPin_` เทียบ hash ทีละคนเพื่อรู้ว่าเป็นใคร · ห้าม PIN เลขซ้ำ/เลขเรียง (`weakPin_`)
 - PIN เก็บเป็น HMAC-SHA256 + salt + PEPPER (Script Properties) → token ใน CacheService 6 ชม. · username ยังมีไว้ใช้ภายใน (ประวัติ, createdBy)
 - PIN ผิดนับรวมทั้งระบบ (`fail_all`) ครบ `CFG.MAX_FAIL` ครั้ง = ปิดการเข้าใช้ `LOCK_SEC` วินาที · การตั้ง PIN ที่ชนกับคนอื่นก็นับด้วย (กันไล่เดา PIN คนอื่น)
@@ -42,7 +43,7 @@ Google Apps Script (apps-script/Code.gs) ผูกกับ Google Sheet: DAILY 
 | `apps-script/Styles.html` | design tokens + CSS (สีแบรนด์ `--brand*`, สีกราฟ `--series-*`) |
 | `apps-script/Logo.html` | **สร้างโดย build.js** (โลโก้ data URI) ห้ามแก้มือ — แก้ `assets/em-logo.png` |
 | `site.config.json` | `apiUrl` = URL /exec ของ Apps Script ที่หน้าเว็บ GitHub Pages เรียก |
-| `tools/test_logic.js` | เทสต์ 22 ข้อ (กติกา, สูตรเทียบชีต ธ.ค.69, ทัน D+1, สิทธิ์, CRUD, doPost) |
+| `tools/test_logic.js` | เทสต์ 24 ข้อ (กติกา, สูตรเทียบชีต ธ.ค.69, ทัน D+1, ปัญหาค้าง, สิทธิ์, CRUD, doPost) |
 | `tools/build.js` | `dist/pages` (GitHub Pages) · `--local` = `dist/local` (serve.js) |
 | `tools/serve.js` | `:8080` ทดสอบทั้งระบบในเครื่อง (PIN 123456 = admin) ข้อมูลจาก `tools/sample-data.js` |
 | `.github/workflows/` | `test` ทุก push · `pages` deploy หน้าเว็บ · `deploy-clasp` (เปิดเมื่อ `GAS_AUTO_DEPLOY=true`) |

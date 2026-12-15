@@ -160,6 +160,38 @@
   <div class="ft"><span class="grow"></span><button type="button" class="btn" id="btnHowEdit" hidden><svg class="i"><use href="#i-edit"/></svg>แก้ยอดวันนี้</button><button type="button" class="btn primary" data-close>ปิด</button></div>
 </dialog>
 
+<!-- ปัญหาค้าง: เปิด / ตอบกำหนดรับ / ปิด -->
+<dialog id="dIssue"><form id="fIssue" method="dialog">
+  <div class="hd"><div class="t"><h3 id="issTitle">เปิดปัญหา</h3><div class="muted" id="issSub"></div></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="bd iss-form">
+    <div class="grid2">
+      <label class="f"><span>ประเภท *</span><select name="ptype" required></select></label>
+      <label class="f"><span>วันที่เปิดปัญหา *</span><input type="date" name="opened" required></label>
+      <label class="f"><span>ปัญหา *</span><select name="reason" required></select></label>
+      <label class="f"><span>ผู้รับผิดชอบ * (ฝ่ายหรือชื่อ)</span><input name="owner" maxlength="60" list="ownerList" placeholder="เช่น ฝ่ายผลิต" required></label>
+      <label class="f"><span>รุ่น *</span><input name="model" maxlength="40" list="modelList" placeholder="เช่น EM9" autocapitalize="characters" autocomplete="off" required></label>
+      <label class="f"><span>ขาด (คัน) *</span><input name="qty" type="number" min="1" step="1" inputmode="numeric" required></label>
+    </div>
+    <div class="sec"><svg class="i sm"><use href="#i-cal"/></svg>คำตอบจากผู้รับผิดชอบ</div>
+    <div class="grid2">
+      <label class="f"><span>กำหนดรับสินค้า</span><input type="date" name="due"></label>
+      <label class="f"><span>คำตอบ / หมายเหตุ</span><input name="answer" maxlength="500" placeholder="เช่น รอรถจากโรงงาน"></label>
+    </div>
+    <div class="iss-close">
+      <label class="chk"><input type="checkbox" name="close"> ได้รับของแล้ว ปิดปัญหานี้</label>
+      <label class="f" id="issClosedF" hidden><span>วันที่ได้รับของ *</span><input type="date" name="closed"></label>
+    </div>
+    <div id="issHist"></div>
+    <div class="err" id="issErr"></div>
+  </div>
+  <div class="ft">
+    <button type="button" class="btn danger" id="btnIssDel" hidden><svg class="i"><use href="#i-trash"/></svg>ลบ</button><span class="grow"></span>
+    <button type="button" class="btn" data-close>ปิด</button>
+    <button class="btn primary" id="btnIssSave"><svg class="i"><use href="#i-check"/></svg>บันทึก</button>
+  </div>
+</form></dialog>
+<datalist id="modelList"></datalist><datalist id="ownerList"></datalist>
+
 <!-- กรอกยอดรายวัน (E-Bike + E-Motor ของวันเดียวกัน) -->
 <dialog id="dDay" class="wide"><form id="fDay" method="dialog">
   <div class="hd"><div class="t"><h3 id="dayTitle">บันทึกยอดรายวัน</h3><div class="muted">กรอกเฉพาะตัวเลขที่มี · รวมยอดยกมาและ % ทัน D+1 ระบบคำนวณให้</div></div><button type="button" class="btn icon ghost" data-close aria-label="ปิด"><svg class="i"><use href="#i-x"/></svg></button></div>
@@ -513,6 +545,77 @@ window.API_URL = window.API_URL || '';
 
   // ================================================================ รายงานรายวัน (หน้าตาเดียวกับชีต Sheet1 (เป้))
   const reasonsTxt = (list) => list.map((x) => esc(x.reason) + (x.qty ? ' ' + n0(x.qty) + ' คัน' : '')).join(', ');
+  // ================================================================ ปัญหาค้าง (ตารางใต้รายงานรายวันของแต่ละประเภท)
+  const IST = { late: ['เลยกำหนด', 'bad', 0], wait: ['รอตอบ', 'warn', 1], due: ['รอรับ', 'info', 2], closed: ['ปิดแล้ว', 'ok', 3] };
+  function issuesOf(t) {
+    const today = todayStr();
+    return (D.issues || []).filter((x) => x.ptype === t).map((x) => Object.assign({}, x, { st: issueStatus_(x, today), moves: issueMoves_(x.history) }))
+      .sort((a, b) => IST[a.st][2] - IST[b.st][2] || (a.due || '9').localeCompare(b.due || '9') || a.opened.localeCompare(b.opened));
+  }
+  function issuesHtml(t) {
+    const list = issuesOf(t), open = list.filter((x) => x.st !== 'closed');
+    const sum = open.length ? open.length + ' เรื่อง · ขาดรวม ' + n0(open.reduce((a, x) => a + x.qty, 0)) + ' คัน' : 'ไม่มีเรื่องค้าง';
+    const addBtn = D.can.saveIssue ? '<button type="button" class="btn sm" data-newiss="' + esc(t) + '">' + icon('plus', 'sm') + 'เปิดปัญหา</button>' : '';
+    const rows = list.map((x) => '<tr class="click" data-iss="' + esc(x.id) + '">' +
+      '<td>' + esc(x.reason) + '<small class="sub">เปิด ' + dShort(x.opened) + '</small></td>' +
+      '<td class="num">' + esc(x.model) + '</td><td class="r num">' + n0(x.qty) + '</td>' +
+      '<td class="nw">' + (x.due ? dShort(x.due) : '<span class="muted">ยังไม่ตอบ</span>') + (x.moves ? '<small class="sub">เลื่อน ' + x.moves + ' ครั้ง</small>' : '') + '</td>' +
+      '<td><span class="tag ' + IST[x.st][1] + '">' + IST[x.st][0] + '</span>' + (x.st === 'closed' ? '<small class="sub">' + dShort(x.closed) + '</small>' : '') + '</td>' +
+      '<td>' + esc(x.owner) + '</td>' +
+      '<td class="why">' + esc(x.answer) + '</td></tr>').join('');
+    return '<div class="iss-hd"><h4>' + icon('alert', 'sm') + 'ปัญหาค้าง <span class="muted">' + sum + '</span></h4>' + addBtn + '</div>' +
+      (list.length ? '<div class="tbl-wrap"><table class="tbl iss"><thead><tr><th>ปัญหา</th><th>รุ่น</th><th class="r">ขาด</th><th>กำหนดรับ</th><th>สถานะ</th><th>ผู้รับผิดชอบ</th><th>คำตอบล่าสุด</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+        : '<p class="muted iss-empty">ไม่มีปัญหาค้างในช่วงนี้</p>');
+  }
+  let EDIT_ISS = null;
+  function openIssue(id, t) {
+    const x = id ? (D.issues || []).filter((i) => i.id === id)[0] : null;
+    if (id && !x) return;
+    EDIT_ISS = x;
+    const f = $('fIssue'), canEdit = !!D.can.saveIssue;
+    f.ptype.innerHTML = TYPES().map((o) => '<option value="' + esc(o) + '">' + esc(o) + '</option>').join('');
+    f.reason.innerHTML = D.app.reasons.map((o) => '<option>' + esc(o) + '</option>').join('');
+    $('modelList').innerHTML = (D.models || []).map((m) => '<option value="' + esc(m) + '">').join('');
+    $('ownerList').innerHTML = (D.issues || []).map((i) => i.owner).filter((o, k, a) => o && a.indexOf(o) === k).map((o) => '<option value="' + esc(o) + '">').join('');
+    const v = x || { ptype: t || TYPES()[0], opened: todayStr(), reason: D.app.reasons[0], model: '', qty: '', owner: '', due: '', answer: '', status: 'open', closed: '' };
+    ['ptype', 'opened', 'reason', 'model', 'qty', 'owner', 'due', 'answer', 'closed'].forEach((k) => { f[k].value = v[k] == null ? '' : v[k]; });
+    f.close.checked = v.status === 'closed';
+    if (!f.closed.value) f.closed.value = todayStr();
+    $('issClosedF').hidden = !f.close.checked;
+    Array.from(f.elements).forEach((el) => { if (el.name) el.disabled = !canEdit; });
+    $('issTitle').textContent = x ? x.reason + ' · ' + x.model + ' ขาด ' + n0(x.qty) + ' คัน' : 'เปิดปัญหา';
+    $('issSub').textContent = x ? (D.app.types[x.ptype] || x.ptype) + ' · เปิด ' + dLong(x.opened) + ' · ' + x.id : 'บันทึกเรื่องที่ทำให้ส่งไม่ได้ แล้วให้ผู้รับผิดชอบตอบกำหนดรับสินค้า';
+    const h = x ? x.history.slice().reverse() : [];
+    $('issHist').innerHTML = h.length ? '<div class="sec">' + icon('history', 'sm') + 'ประวัติคำตอบ (' + h.length + ')</div><ol class="iss-hist" reversed>' + h.map((e) =>
+      '<li><div><b>' + (e.due ? 'กำหนดรับ ' + dShort(e.due) : 'ยังไม่มีกำหนดรับ') + '</b>' + (e.answer ? ' · ' + esc(e.answer) : '') + '</div><div class="muted">' + esc(e.name || e.by) + ' · ' + dShort(String(e.at).slice(0, 10)) + ' ' + String(e.at).slice(11, 16) + ' น.</div></li>').join('') + '</ol>' : '';
+    $('btnIssSave').hidden = !canEdit;
+    $('btnIssDel').hidden = !x || !D.can.deleteIssue;
+    $('issErr').textContent = '';
+    $('dIssue').showModal();
+    if (!x && canEdit && !TOUCH) f.model.focus();
+  }
+  $('fIssue').close.addEventListener('change', () => { $('issClosedF').hidden = !$('fIssue').close.checked; });
+  $('fIssue').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const f = $('fIssue');
+    const v = { ptype: f.ptype.value, opened: f.opened.value, reason: f.reason.value, model: f.model.value, qty: f.qty.value, owner: f.owner.value,
+      due: f.due.value, answer: f.answer.value, status: f.close.checked ? 'closed' : 'open', closed: f.close.checked ? f.closed.value : '' };
+    if (EDIT_ISS) v.id = EDIT_ISS.id;
+    busy($('btnIssSave'), true); $('issErr').textContent = '';
+    api('saveIssue', TOKEN, v, OPTS())
+      .then((d) => { $('dIssue').close(); setData(d); toast(v.status === 'closed' && (!EDIT_ISS || EDIT_ISS.status !== 'closed') ? 'ปิดปัญหาแล้ว' : EDIT_ISS ? 'บันทึกคำตอบแล้ว' : 'เปิดปัญหาแล้ว'); })
+      .catch((e) => { if (!onAuthError(e)) $('issErr').textContent = e.message; })
+      .finally(() => busy($('btnIssSave'), false));
+  });
+  $('btnIssDel').addEventListener('click', () => {
+    if (!EDIT_ISS || !confirm('ลบปัญหา ' + EDIT_ISS.reason + ' ' + EDIT_ISS.model + ' ?\nใช้เมื่อเปิดผิดเท่านั้น ถ้าได้รับของแล้วให้ติ๊ก "ได้รับของแล้ว" แทน')) return;
+    busy($('btnIssDel'), true);
+    api('deleteIssue', TOKEN, EDIT_ISS.id, OPTS())
+      .then((d) => { $('dIssue').close(); setData(d); toast('ลบปัญหาแล้ว'); })
+      .catch((e) => { if (!onAuthError(e)) $('issErr').textContent = e.message; })
+      .finally(() => busy($('btnIssDel'), false));
+  });
+
   // ข้อความวิธีคิดสั้น ๆ ของ 1 วัน (ใช้ทั้งตารางและรูปภาพ)
   function howOf(d) {
     const o = d.ordered || 0, a = d.alloc;
@@ -545,11 +648,14 @@ window.API_URL = window.API_URL || '';
           '<td class="why">' + reasonsTxt(d.reasons) + (d.note ? (d.reasons.length ? ' · ' : '') + '<span class="muted">' + esc(d.note) + '</span>' : '') + (miss ? '<span class="muted">ยังไม่บันทึก</span>' : '') + howWhy + '</td></tr>';
       }).join('') : '<tr><td colspan="8" class="muted">ไม่มีวันในช่วงนี้</td></tr>';
       return '<div class="daily card ' + (t === 'E-Motor' ? 't-motor' : 't-bike') + '" data-t="' + esc(t) + '"><h3><span class="tdot"></span>' + esc(D.app.types[t] || t) + ' <span class="muted">หน่วย: คัน</span></h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th colspan="2">วันที่แจ้งเบิก</th><th class="r">Order<br>แจ้งเบิก</th><th class="r">รวม<br>ยอดยกมา</th><th class="r">ส่งออก</th><th class="r" title="แจ้งเบิกของวันนั้นที่ส่งได้ภายในวันถัดไป">ทัน<br>D+1</th><th class="r">%<br>ทัน D+1</th><th>เหตุผลที่ไม่สำเร็จ<br>/ จำนวนคัน</th></tr></thead><tbody>' + body + '</tbody>' +
-        '<tfoot><tr><td colspan="2">รวมช่วง</td><td class="r num">' + n0(u.ordered) + '</td><td class="r num">' + n0(u.workload) + sub('ยกมา ' + n0(u.opening) + ' + ' + n0(u.ordered)) + '</td><td class="r num">' + n0(u.shipped) + '</td><td class="r num">' + n0(u.ontime) + '</td><td class="r num">' + pct(u.pct) + sub(u.due ? n0(u.ontime) + ' ÷ ' + n0(u.due) : '') + '</td><td class="why">ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + (u.pending ? ' · รอผล ' + n0(u.pending) + ' คัน' : '') + '</td></tr></tfoot></table></div></div>';
+        '<tfoot><tr><td colspan="2">รวมช่วง</td><td class="r num">' + n0(u.ordered) + '</td><td class="r num">' + n0(u.workload) + sub('ยกมา ' + n0(u.opening) + ' + ' + n0(u.ordered)) + '</td><td class="r num">' + n0(u.shipped) + '</td><td class="r num">' + n0(u.ontime) + '</td><td class="r num">' + pct(u.pct) + sub(u.due ? n0(u.ontime) + ' ÷ ' + n0(u.due) : '') + '</td><td class="why">ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + (u.pending ? ' · รอผล ' + n0(u.pending) + ' คัน' : '') + '</td></tr></tfoot></table></div>' + issuesHtml(t) + '</div>';
     }).join('');
     $('reportNote').textContent = 'รายงานส่งสินค้าประจำวัน · ส่งภายในวันแจ้งเบิกหรือวันถัดไป · กดที่ % เพื่อดูวิธีคิด' + (D.can.saveRecords ? ' · คลิกแถวเพื่อกรอกหรือแก้ยอด' : '');
   }
   $('dailyTbl').addEventListener('click', (ev) => {
+    const iss = ev.target.closest('[data-iss]'), add = ev.target.closest('[data-newiss]');
+    if (add) { openIssue(null, add.dataset.newiss); return; }
+    if (iss) { openIssue(iss.dataset.iss); return; }
     const hw = ev.target.closest('[data-how]');
     if (hw) { openHow(hw.closest('[data-t]').dataset.t, hw.dataset.how); return; }
     const tr = ev.target.closest('[data-day]'); if (tr && D.can.saveRecords) openDay(tr.dataset.day);
@@ -630,6 +736,10 @@ window.API_URL = window.API_URL || '';
     // คอลัมน์: [หัว 2 บรรทัด, กว้าง, ชิดขวา]
     const COLS = [['วันที่', 'แจ้งเบิก', 88], ['วัน', '', 38], ['Order', 'แจ้งเบิก', 64, 1], ['รวม', 'ยอดยกมา', 72, 1], ['ส่งออก', '', 60, 1], ['ทัน', 'D+1', 50, 1], ['%', 'ทัน D+1', 70, 1], ['เหตุผลที่ไม่สำเร็จ', '/ จำนวนคัน', 210]];
     const TW = COLS.reduce((a, c) => a + c[2], 0), PAD = 32, GAP = 24, LH = 17;
+    // ตารางปัญหาค้างใต้ตารางรายวัน: [หัว, กว้าง, ชิดขวา] · คำตอบล่าสุดใช้ความกว้างที่เหลือ
+    const ICOLS = [['ปัญหา', 118], ['รุ่น', 70], ['ขาด', 44, 1], ['กำหนดรับ', 84], ['สถานะ', 82], ['ผู้รับผิดชอบ', 104], ['คำตอบล่าสุด', 0]];
+    ICOLS[6][1] = TW - ICOLS.reduce((a, c) => a + c[1], 0);
+    const STC = { bad: [css('--bad'), css('--bad-soft')], warn: [css('--warn'), css('--warn-soft')], info: [css('--info'), css('--info-soft')], ok: [css('--ok'), css('--ok-soft')] };
     const W = PAD * 2 + TW * types.length + GAP * (types.length - 1);
     const cv = document.createElement('canvas'), g = cv.getContext('2d');
     const f = (size, bold) => (bold ? '600 ' : '400 ') + size + 'px ' + font;
@@ -663,7 +773,15 @@ window.API_URL = window.API_URL || '';
       const footSubs = SHOW_HOW ? ['', '', '', 'ยกมา ' + n0(u.opening) + ' + ' + n0(u.ordered), '', '', u.due ? n0(u.ontime) + ' ÷ ' + n0(u.due) : ''] : null;
       const footWhy = wrap('ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + (u.pending ? ' · รอผล ' + n0(u.pending) + ' คัน' : ''), COLS[7][2] - 16, 3);
       const fh = Math.max(SHOW_HOW ? 46 : 34, footWhy.length * LH + 15);
-      return { t: t, rows: rows, foot: foot, footSubs: footSubs, footWhy: footWhy, fh: fh, h: 40 + 46 + rows.reduce((a, r) => a + r.h, 0) + fh };
+      g.font = f(12);
+      const iss = issuesOf(t).map((x) => {
+        const lines = wrap(x.answer, ICOLS[6][1] - 16, 2);
+        return { x: x, lines: lines, h: Math.max(44, lines.length * LH + 13) };
+      });
+      const open = iss.filter((r) => r.x.st !== 'closed');
+      const issSum = open.length ? open.length + ' เรื่อง · ขาดรวม ' + n0(open.reduce((a, r) => a + r.x.qty, 0)) + ' คัน' : 'ไม่มีเรื่องค้าง';
+      const ih = 18 + 28 + (iss.length ? 30 + iss.reduce((a, r) => a + r.h, 0) : 34);
+      return { t: t, rows: rows, foot: foot, footSubs: footSubs, footWhy: footWhy, fh: fh, iss: iss, issSum: issSum, h: 40 + 46 + rows.reduce((a, r) => a + r.h, 0) + fh + ih };
     });
     g.font = f(12);
     const noteTxt = 'รวมยอดยกมา = รวมยอดยกมาเมื่อวาน − ส่งออกเมื่อวาน + แจ้งเบิกวันนี้ · ทัน D+1 = แจ้งเบิกของวันนั้นที่ส่งได้ภายในวันเดียวกันหรือวันถัดไป (ระบบจับคู่: ยอดส่งแต่ละวันตัดให้แจ้งเบิกของเมื่อวานก่อน แล้วของวันนี้ แล้วจึงค้างเก่า) · % ทัน D+1 = ทัน D+1 ÷ แจ้งเบิก · รอผล = ยังไม่มียอดส่งออกของวันถัดไป';
@@ -729,6 +847,51 @@ window.API_URL = window.API_URL || '';
       y -= 1;
       g.fillStyle = c[0]; g.fillRect(x0, y, TW, 2); y += 2;
       drawRow(tb.foot, tb.footWhy, tb.fh, { bg: c[2], bold: true, border: c[0] }, tb.footSubs);
+      // ปัญหาค้าง
+      y += 18;
+      g.textAlign = 'left'; g.fillStyle = C.text; g.font = f(14, true); g.fillText('ปัญหาค้าง', x0, y + 12);
+      const tw0 = g.measureText('ปัญหาค้าง').width;
+      g.fillStyle = C.text2; g.font = f(12.5); g.fillText(tb.issSum, x0 + tw0 + 10, y + 12);
+      y += 28;
+      if (!tb.iss.length) {
+        g.fillStyle = C.bg; g.fillRect(x0, y, TW, 34);
+        g.fillStyle = C.text2; g.font = f(12.5); g.fillText('ไม่มีปัญหาค้างในช่วงนี้', x0 + 10, y + 17);
+        return;
+      }
+      g.fillStyle = c[2]; g.fillRect(x0, y, TW, 30);
+      g.fillStyle = c[0]; g.fillRect(x0, y + 28, TW, 2);
+      g.fillStyle = C.text; g.font = f(12, true);
+      let ix = x0;
+      ICOLS.forEach((col) => { g.textAlign = col[2] ? 'right' : 'left'; g.fillText(col[0], col[2] ? ix + col[1] - 8 : ix + 8, y + 15); ix += col[1]; });
+      y += 30;
+      tb.iss.forEach((r) => {
+        const x = r.x;
+        const cells = [[x.reason, 'เปิด ' + dShort(x.opened)], [x.model], [n0(x.qty)], [x.due ? dShort(x.due) : 'ยังไม่ตอบ', x.moves ? 'เลื่อน ' + x.moves + ' ครั้ง' : ''], null, [x.owner], null];
+        let cx3 = x0;
+        ICOLS.forEach((col, k) => {
+          const ax = col[2] ? cx3 + col[1] - 8 : cx3 + 8;
+          g.textAlign = col[2] ? 'right' : 'left';
+          if (k === 6) {
+            g.font = f(12); g.fillStyle = C.text2;
+            r.lines.forEach((ln, j) => g.fillText(ln, ax, y + 15 + j * LH));
+          } else if (k === 4) {
+            const st = IST[x.st], sc = STC[st[1]];
+            g.font = f(11.5, true);
+            const w = g.measureText(st[0]).width + 16;
+            g.fillStyle = sc[1]; g.beginPath(); g.roundRect ? g.roundRect(cx3 + 8, y + 5, w, 20, 10) : g.rect(cx3 + 8, y + 5, w, 20); g.fill();
+            g.fillStyle = sc[0]; g.fillText(st[0], cx3 + 16, y + 15);
+            if (x.st === 'closed') { g.font = f(10.5); g.fillStyle = C.text2; g.fillText(dShort(x.closed), cx3 + 8, y + 33); }
+          } else {
+            const v = cells[k];
+            g.font = f(12.5); g.fillStyle = k === 3 && !x.due ? C.text2 : C.text;
+            g.fillText(v[0], ax, y + 15);
+            if (v[1]) { g.font = f(10.5); g.fillStyle = C.text2; g.fillText(v[1], ax, y + 31); }
+          }
+          cx3 += col[1];
+        });
+        y += r.h;
+        g.fillStyle = C.line; g.fillRect(x0, y - 1, TW, 1);
+      });
     });
     g.textAlign = 'left'; g.fillStyle = C.text2; g.font = f(12);
     const ny = HEAD + Math.max.apply(null, tables.map((x) => x.h)) + 24;

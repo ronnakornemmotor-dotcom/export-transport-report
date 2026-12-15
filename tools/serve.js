@@ -20,6 +20,14 @@ const skipped = g.run(`(function (samples) {
   const tk = login('123456').token;
   const bad = [];
   samples.forEach((rec, i) => { try { saveMany_(findUser_('admin'), [rec]); } catch (e) { bad.push('#' + (i + 1) + ' ' + e.message); } });
+  // ปัญหาค้างตัวอย่าง (รุ่น/ฝ่ายสมมติ)
+  const today = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd'), d = (n) => addDays_(today, n);
+  [{ ptype: 'E-Bike', opened: d(-6), reason: 'สินค้าหมด', model: 'EM9', qty: 10, owner: 'ฝ่ายผลิต', due: d(3), answer: 'รอรถจากโรงงาน' },
+   { ptype: 'E-Bike', opened: d(-4), reason: 'สินค้าหมด', model: 'X3', qty: 25, owner: 'ฝ่ายจัดซื้อ', due: '', answer: '' },
+   { ptype: 'E-Bike', opened: d(-9), reason: 'รอประกอบ', model: 'X1', qty: 5, owner: 'ฝ่ายประกอบ', due: d(-1), answer: 'ประกอบไม่ทัน' },
+   { ptype: 'E-Motor', opened: d(-3), reason: 'รอรอบออกFZ', model: 'M5', qty: 4, owner: 'ฝ่ายขนส่ง', due: d(1), answer: 'รอบถัดไป' }]
+    .forEach((x) => { try { saveIssue(tk, x, {}); } catch (e) { bad.push('ปัญหา ' + x.model + ' ' + e.message); } });
+  try { const p = readIssues_().filter((x) => x.model === 'EM9')[0]; saveIssue(tk, Object.assign({}, p, { due: d(5), answer: 'โรงงานเลื่อนรอบส่ง' }), {}); } catch (e) { bad.push(e.message); }
   logout(tk);
   const b = findUser_('admin'); b.mustChange = true; writeUser_(b);
   return bad;

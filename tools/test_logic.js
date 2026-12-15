@@ -295,6 +295,74 @@ t('ต้องมี admin อย่างน้อย 1 คน และลบ
   throwsThai(() => g.run(`deleteUser(${tk}, 'admin')`), /ตัวเอง/);
 });
 
+const ISS = { ptype: 'E-Bike', opened: '2026-12-10', reason: 'สินค้าหมด', model: ' Em9 ', qty: '10', owner: 'ฝ่ายผลิต', due: '', answer: '' };
+const iss = (o) => JSON.stringify(Object.assign({}, ISS, o || {}));
+
+t('ปัญหาค้าง: ตรวจค่า · สถานะ · ช่วงวันที่ · นับครั้งที่เลื่อน', () => {
+  const v = run(`validateIssue_(${iss()})`);
+  assert.strictEqual(v.model, 'EM9');
+  assert.strictEqual(v.qty, 10);
+  assert.strictEqual(v.status, 'open');
+  throwsThai(() => run(`validateIssue_(${iss({ reason: 'มั่ว' })})`), /เลือกจากรายการ/);
+  throwsThai(() => run(`validateIssue_(${iss({ qty: '0' })})`), /มากกว่า 0/);
+  throwsThai(() => run(`validateIssue_(${iss({ model: ' ' })})`), /รุ่น/);
+  throwsThai(() => run(`validateIssue_(${iss({ owner: '' })})`), /ผู้รับผิดชอบ/);
+  throwsThai(() => run(`validateIssue_(${iss({ due: '2026-12-09' })})`), /ไม่ก่อนวันที่เปิด/);
+  throwsThai(() => run(`validateIssue_(${iss({ status: 'closed' })})`), /วันที่ได้รับของ/);
+  const st = (o) => run('issueStatus_')(Object.assign({ status: 'open', due: '' }, o), '2026-12-15');
+  assert.deepStrictEqual([st({}), st({ due: '2026-12-15' }), st({ due: '2026-12-14' }), st({ status: 'closed', due: '2026-12-01' })], ['wait', 'due', 'late', 'closed']);
+  const list = [
+    { id: 'a', opened: '2026-11-20', status: 'open' },
+    { id: 'b', opened: '2026-11-20', status: 'closed', closed: '2026-11-30' },
+    { id: 'c', opened: '2026-11-20', status: 'closed', closed: '2026-12-02' },
+    { id: 'd', opened: '2027-01-02', status: 'open' },
+  ];
+  assert.deepStrictEqual(run('issuesInRange_')(list, '2026-12-01', '2026-12-31').map((x) => x.id), ['a', 'c']);
+  assert.strictEqual(run('issueMoves_')([{ due: '' , answer: 'รอถาม' }, { due: '2026-12-20' }, { due: '2026-12-20', answer: 'x' }, { due: '2026-12-24' }, { due: '2026-12-28' }]), 2);
+});
+
+t('ปัญหาค้าง: เปิด/ตอบ/เลื่อน/ปิด + ประวัติคำตอบ + สิทธิ์', () => {
+  const g = fresh();
+  const tk = adminToken(g);
+  let d = g.run(`saveIssue(${tk}, ${iss()}, ${OPT})`);
+  assert.strictEqual(d.issues.length, 1);
+  const id = d.issues[0].id;
+  assert.match(id, /^P\d{6}-001$/);
+  assert.strictEqual(d.issues[0].history.length, 0, 'ยังไม่มีคำตอบ');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(d.models)), ['EM9']);
+  const cur = () => g.run(`getData(${tk}, ${OPT})`).issues[0];
+  g.run(`saveIssue(${tk}, ${iss({ id: id, due: '2026-12-20', answer: 'รอรถจากโรงงาน' })}, ${OPT})`);
+  g.run(`saveIssue(${tk}, ${iss({ id: id, due: '2026-12-20', answer: 'รอรถจากโรงงาน' })}, ${OPT})`);
+  g.run(`saveIssue(${tk}, ${iss({ id: id, due: '2026-12-24', answer: 'โรงงานเลื่อน' })}, ${OPT})`);
+  let x = cur();
+  assert.strictEqual(x.history.length, 2, 'บันทึกซ้ำค่าเดิมไม่เพิ่มประวัติ');
+  assert.strictEqual(x.history[1].by, 'admin');
+  assert.strictEqual(x.due, '2026-12-24');
+  assert.strictEqual(g.run('issueMoves_')(x.history), 1);
+  g.run(`saveIssue(${tk}, ${iss({ id: id, due: '2026-12-24', answer: 'โรงงานเลื่อน', status: 'closed', closed: '2026-12-23' })}, ${OPT})`);
+  x = cur();
+  assert.strictEqual(x.status, 'closed');
+  assert.strictEqual(x.closed, '2026-12-23');
+  assert.strictEqual(g.run(`getData(${tk}, { from: '2027-01-01', to: '2027-01-31' })`).issues.length, 0, 'ปิดแล้วไม่โผล่ในเดือนถัดไป');
+  const row = g.ss.getSheetByName('ISSUES')._data()[1];
+  assert.ok(row.includes('ปิดแล้ว') && row.includes('2026-12-10'), 'ชีตเก็บสถานะภาษาไทยและวันที่เป็นข้อความ');
+
+  g.run(`saveUser(${tk}, { username: 'viewer1', name: 'ผู้ดู', role: 'viewer', pin: '135790' })`);
+  g.run(`saveUser(${tk}, { username: 'staff1', name: 'พนักงาน', role: 'staff', pin: '246813' })`);
+  const v = JSON.stringify(g.run(`login('135790')`).token);
+  g.run(`changePin(${v}, '135790', '975310')`);
+  assert.strictEqual(g.run(`getData(${v}, ${OPT})`).issues.length, 1, 'viewer ดูได้');
+  throwsThai(() => g.run(`saveIssue(${v}, ${iss()})`), /ไม่มีสิทธิ์/);
+  const s = JSON.stringify(g.run(`login('246813')`).token);
+  g.run(`changePin(${s}, '246813', '864209')`);
+  d = g.run(`saveIssue(${s}, ${iss({ model: 'x3', qty: 25 })}, ${OPT})`);
+  assert.strictEqual(d.issues.length, 2, 'staff เปิดปัญหาได้');
+  throwsThai(() => g.run(`deleteIssue(${s}, '${id}')`), /ไม่มีสิทธิ์/);
+  d = g.run(`deleteIssue(${tk}, '${id}', ${OPT})`);
+  assert.strictEqual(d.issues.length, 1, 'admin ลบได้');
+  throwsThai(() => g.run(`saveIssue(${tk}, ${iss({ id: 'P000000-999' })}, ${OPT})`), /ไม่พบปัญหา/);
+});
+
 t('handlePost_ เรียกได้เฉพาะ action ที่อนุญาต · ทุก action ยกเว้น login ต้องมี token · PROXY_KEY (ถ้าตั้ง) ต้องตรง', () => {
   const g = fresh();
   const post = (o) => g.run(`handlePost_(${JSON.stringify(JSON.stringify(o))})`);

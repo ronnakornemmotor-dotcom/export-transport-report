@@ -60,10 +60,12 @@ const PERMS = {
   listUsers: ['admin'],
   saveUser: ['admin'],
   deleteUser: ['admin'],
+  saveIssue: ['admin', 'staff'],     // เปิด/ตอบ/ปิดปัญหาค้าง
+  deleteIssue: ['admin'],
 };
 const CFG = {
   DATA: 'DAILY',   // ชีตใหม่ (ชีต DATA แบบรายใบสั่งขายเดิมไม่ถูกใช้แล้ว)
-  USERS: 'USERS', LOG: 'LOG',
+  USERS: 'USERS', LOG: 'LOG', ISSUES: 'ISSUES',
   CACHE_KEY: 'daily_v1', CACHE_TTL: 300, SESSION_TTL: 6 * 3600,
   // เข้าระบบด้วย PIN อย่างเดียว → นับ PIN ผิดรวมทั้งระบบ (ไม่รู้ว่าใครพิมพ์) ผิดครบ MAX_FAIL ครั้งใน LOCK_SEC วินาที = ปิดการเข้าระบบชั่วคราว
   MAX_FAIL: 8, LOCK_SEC: 900, FIRST_PIN: '123456',
@@ -170,6 +172,100 @@ function nextId_(existingIds, prefix, yymmdd) {
 // APP.OWN_ONLY: staff แก้/ลบได้เฉพาะของตัวเอง · admin ได้ทุกรายการ
 function canEditRecord_(user, rec) {
   return !APP.OWN_ONLY || user.role === 'admin' || (rec && rec.createdBy === user.username);
+}
+
+// ---------------------------------------------------------------- ปัญหาค้าง (ชีต ISSUES)
+// 1 แถว = 1 เรื่อง เช่น "สินค้าหมด · EM9 ขาด 10 คัน · ฝ่ายผลิต · รับ 20 ธ.ค." ค้างจนกว่าจะกดปิด
+// ไม่เกี่ยวกับการคำนวณ % ทัน D+1 · history = ประวัติคำตอบ (กำหนดรับ/คำตอบ) เก็บเป็น JSON ในเซลล์
+const ISSUE_COLS = [['id', 'ID'], ['ptype', 'ประเภท'], ['opened', 'วันที่เปิด'], ['reason', 'ปัญหา'], ['model', 'รุ่น'], ['qty', 'ขาด (คัน)'],
+  ['owner', 'ผู้รับผิดชอบ'], ['due', 'กำหนดรับ'], ['answer', 'คำตอบล่าสุด'], ['status', 'สถานะ'], ['closed', 'วันที่ปิด'], ['history', 'ประวัติคำตอบ']]
+  .concat(META_KEYS.map((k, i) => [k, META_HEADERS[i]]));
+const ISSUE_DATES = ['opened', 'due', 'closed'];
+function issueHeaders_() { return ISSUE_COLS.map((c) => c[1]); }
+
+// ชื่อรุ่นให้เหมือนกันเสมอ: ตัดช่องว่างซ้ำ + ตัวพิมพ์ใหญ่ ("Em9 " → "EM9")
+function normModel_(s) {
+  return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toUpperCase();
+}
+
+function validateIssue_(input) {
+  input = input || {};
+  const s = (k) => (input[k] == null ? '' : String(input[k]).trim());
+  const ymd = /^\d{4}-\d{2}-\d{2}$/;
+  const types = APP.FIELDS.filter((x) => x.key === 'ptype')[0].options;
+  const out = { ptype: s('ptype'), opened: s('opened'), reason: s('reason'), model: normModel_(input.model), owner: s('owner'),
+    due: s('due'), answer: s('answer'), status: s('status') === 'closed' ? 'closed' : 'open', closed: '' };
+  if (types.indexOf(out.ptype) < 0) throw new Error('ประเภท ต้องเลือกจากรายการ');
+  if (!ymd.test(out.opened)) throw new Error('กรุณากรอก วันที่เปิดปัญหา');
+  if (APP.REASONS.indexOf(out.reason) < 0) throw new Error('ปัญหา ต้องเลือกจากรายการ');
+  if (!out.model) throw new Error('กรุณากรอก รุ่น');
+  if (out.model.length > 40) throw new Error('รุ่น ยาวเกินไป');
+  const q = Number(s('qty').replace(/,/g, ''));
+  if (s('qty') === '' || !Number.isInteger(q) || q <= 0) throw new Error('ขาด (คัน) ต้องเป็นจำนวนเต็มมากกว่า 0');
+  out.qty = q;
+  if (!out.owner) throw new Error('กรุณากรอก ผู้รับผิดชอบ');
+  if (out.owner.length > 60) throw new Error('ผู้รับผิดชอบ ยาวเกินไป');
+  if (out.due && !ymd.test(out.due)) throw new Error('กำหนดรับ ต้องเป็นวันที่ (ปปปป-ดด-วว)');
+  if (out.due && out.due < out.opened) throw new Error('กำหนดรับ ต้องไม่ก่อนวันที่เปิดปัญหา');
+  if (out.answer.length > 500) throw new Error('คำตอบ ยาวเกินไป');
+  if (out.status === 'closed') {
+    out.closed = s('closed');
+    if (!ymd.test(out.closed)) throw new Error('กรุณากรอก วันที่ได้รับของ / ปิดปัญหา');
+    if (out.closed < out.opened) throw new Error('วันที่ปิด ต้องไม่ก่อนวันที่เปิดปัญหา');
+  }
+  return out;
+}
+
+// closed = ปิดแล้ว · wait = รอตอบ (ยังไม่มีกำหนดรับ) · late = เลยกำหนดรับแล้วยังไม่ปิด · due = รอรับ
+function issueStatus_(iss, today) {
+  if (iss.status === 'closed') return 'closed';
+  if (!iss.due) return 'wait';
+  return iss.due < today ? 'late' : 'due';
+}
+
+// ปัญหาที่ค้างอยู่ในช่วงวันที่ดู: เปิดไม่หลังวันสิ้นช่วง และยังไม่ปิด หรือปิดไม่ก่อนวันเริ่มช่วง
+function issuesInRange_(issues, from, to) {
+  return (issues || []).filter((x) => x.opened && x.opened <= to && (x.status !== 'closed' || !x.closed || x.closed >= from));
+}
+
+// จำนวนครั้งที่เลื่อนกำหนดรับ (กำหนดรับเปลี่ยนจากวันหนึ่งไปอีกวัน)
+function issueMoves_(history) {
+  let n = 0, last = '';
+  (history || []).forEach((h) => {
+    if (h && h.due) { if (last && h.due !== last) n++; last = h.due; }
+  });
+  return n;
+}
+
+function rowToIssue_(head, r) {
+  const o = {};
+  ISSUE_COLS.forEach(([k, label]) => {
+    const i = head.indexOf(label);
+    o[k] = i < 0 ? '' : r[i];
+  });
+  o.id = String(o.id);
+  o.model = String(o.model);
+  o.owner = String(o.owner);
+  o.answer = String(o.answer);
+  o.qty = Number(o.qty) || 0;
+  o.status = String(o.status) === 'ปิดแล้ว' ? 'closed' : 'open';
+  let h = [];
+  try { h = JSON.parse(String(o.history || '[]')); } catch (e) { h = []; }
+  o.history = Array.isArray(h) ? h : [];
+  return o;
+}
+
+function issueToRow_(o, head) {
+  const by = {};
+  ISSUE_COLS.forEach(([k, label]) => {
+    let v = o[k] == null ? '' : o[k];
+    if (k === 'status') v = v === 'closed' ? 'ปิดแล้ว' : 'ค้าง';
+    else if (k === 'history') v = JSON.stringify(v || []);
+    else if (ISSUE_DATES.indexOf(k) >= 0) v = v ? "'" + v : '';
+    else if (k !== 'qty') v = safeCell_(v);
+    by[label] = v;
+  });
+  return head.map((h) => (by[h] === undefined ? '' : by[h]));
 }
 
 // เรียงตาม APP.SORT (หน้าเว็บใช้ตัวเดียวกันผ่าน sharedClientCode_)
@@ -439,6 +535,7 @@ function auth_(token, action) {
 function setup() {
   sheet_(CFG.DATA, dataHeaders_());
   sheet_(CFG.LOG, CFG.LOG_HEADERS);
+  sheet_(CFG.ISSUES, issueHeaders_());
   pepper_();
   if (!readUsers_().length) {
     writeUser_({ username: 'admin', name: 'ผู้ดูแลระบบ', role: 'admin', mustChange: true }, CFG.FIRST_PIN);
@@ -496,6 +593,7 @@ function getData(token, opts) {
   let from = ymd.test(opts.from || '') ? opts.from : addDays_(to, -60);
   if (from > to) throw new Error('ช่วงวันที่ไม่ถูกต้อง');
   const records = readRecords_().filter((r) => r.date && r.date <= addDays_(to, 1));   // ทุกวันก่อนหน้า (ยอดยกมาต่อเนื่อง) + วันถัดจาก to (ผลทัน D+1 ของวันสุดท้าย)
+  const issues = readIssues_();
   return {
     me: me_(u),
     app: { name: APP.NAME, short: APP.SHORT, noun: APP.RECORD_NOUN, fields: APP.FIELDS, types: APP.TYPE_NAMES, reasons: APP.REASONS, roles: ROLES,
@@ -503,6 +601,8 @@ function getData(token, opts) {
     can: Object.keys(PERMS).reduce((o, a) => { o[a] = can_(u.role, a); return o; }, {}),
     range: { from: from, to: to },
     records: records,
+    issues: issuesInRange_(issues, from, to),
+    models: issues.map((x) => x.model).filter((m, i, a) => m && a.indexOf(m) === i).sort(),   // แนะนำรุ่นที่เคยกรอก
     updated: now_(),
   };
 }
@@ -601,6 +701,68 @@ function deleteRecord(token, id, opts) {
   });
 }
 
+function readIssues_() {
+  const v = sheet_(CFG.ISSUES, issueHeaders_()).getDataRange().getValues();
+  if (v.length < 2) return [];
+  const head = v[0].map((h) => String(h).trim());
+  return v.slice(1).filter((r) => String(r[head.indexOf('ID')] || '') !== '').map((r) => {
+    const o = rowToIssue_(head, r);
+    ISSUE_DATES.forEach((k) => { o[k] = o[k] ? String(cellText_(o[k], 'date')) : ''; });
+    o.createdAt = cellText_(o.createdAt); o.updatedAt = cellText_(o.updatedAt);
+    return o;
+  });
+}
+
+// เปิดปัญหาใหม่ (ไม่มี id) หรือแก้/ตอบ/ปิด (มี id) · คำตอบที่เปลี่ยน (กำหนดรับหรือข้อความ) ต่อท้ายประวัติ พร้อมผู้ตอบและเวลา
+function saveIssue(token, input, opts) {
+  const u = auth_(token, 'saveIssue');
+  input = input || {};
+  const rec = validateIssue_(input);
+  withLock_(() => {
+    const sh = sheet_(CFG.ISSUES, issueHeaders_());
+    const values = sh.getDataRange().getValues();
+    const head = values[0].map((h) => String(h).trim());
+    const idCol = head.indexOf('ID');
+    const id = input.id ? String(input.id) : '';
+    const at = id ? values.findIndex((r, k) => k > 0 && String(r[idCol]) === id) : -1;
+    if (id && at < 0) throw new Error('ไม่พบปัญหา ' + id + ' (อาจถูกลบไปแล้ว)');
+    const old = id ? rowToIssue_(head, values[at]) : null;
+    if (old) ISSUE_DATES.forEach((k) => { old[k] = old[k] ? String(cellText_(old[k], 'date')) : ''; });
+    const stamp = now_();
+    const history = old ? old.history.slice() : [];
+    if ((rec.due || rec.answer) && (!old || old.due !== rec.due || old.answer !== rec.answer)) {
+      history.push({ at: stamp, by: u.username, name: u.name, due: rec.due, answer: rec.answer });
+    }
+    const row = Object.assign({}, rec, { history: history.slice(-50) });
+    if (old) {
+      Object.assign(row, { id: id, createdBy: old.createdBy, createdAt: cellText_(old.createdAt), updatedBy: u.username, updatedAt: stamp });
+      sh.getRange(at + 1, 1, 1, head.length).setValues([issueToRow_(row, head)]);
+      log_(u.username, rec.status === 'closed' && old.status !== 'closed' ? 'ปิดปัญหา' : 'แก้ปัญหา', id, rec);
+    } else {
+      const ids = values.slice(1).map((r) => String(r[idCol]));
+      Object.assign(row, { id: nextId_(ids, 'P', Utilities.formatDate(new Date(), tz_(), 'yyMMdd')), createdBy: u.username, createdAt: stamp, updatedBy: '', updatedAt: '' });
+      sh.getRange(sh.getLastRow() + 1, 1, 1, head.length).setValues([issueToRow_(row, head)]);
+      log_(u.username, 'เปิดปัญหา', row.id, rec);
+    }
+  });
+  return getData(token, opts);
+}
+
+function deleteIssue(token, id, opts) {
+  const u = auth_(token, 'deleteIssue');
+  id = String(id || '');
+  withLock_(() => {
+    const sh = sheet_(CFG.ISSUES, issueHeaders_());
+    const values = sh.getDataRange().getValues();
+    const head = values[0].map((h) => String(h).trim());
+    const at = values.findIndex((r, i) => i > 0 && String(r[head.indexOf('ID')]) === id);
+    if (at < 0) throw new Error('ไม่พบปัญหา ' + id);
+    log_(u.username, 'ลบปัญหา', id, rowToIssue_(head, values[at]));
+    sh.deleteRow(at + 1);
+  });
+  return getData(token, opts);
+}
+
 function listUsers(token) {
   auth_(token, 'listUsers');
   return readUsers_().map((u) => ({ username: u.username, name: u.name, role: u.role, active: u.active, mustChangePin: u.mustChange }));
@@ -659,11 +821,11 @@ function include_(name) {
 
 // โค้ดที่หน้าเว็บใช้ร่วมกับเซิร์ฟเวอร์
 function sharedClientCode_() {
-  return [sortRecords_, addDays_, parseReasons_, dailyReport_].map((f) => f.toString()).join('\n');
+  return [sortRecords_, addDays_, parseReasons_, dailyReport_, issueStatus_, issueMoves_].map((f) => f.toString()).join('\n');
 }
 
 // ฟังก์ชันที่เรียกผ่าน doPost ได้ (args ตามลำดับพารามิเตอร์)
-const API_ = { login: login, logout: logout, changePin: changePin, getData: getData, getHistory: getHistory, saveRecord: saveRecord, saveRecords: saveRecords, deleteRecord: deleteRecord, listUsers: listUsers, saveUser: saveUser, deleteUser: deleteUser };
+const API_ = { login: login, logout: logout, changePin: changePin, getData: getData, getHistory: getHistory, saveRecord: saveRecord, saveRecords: saveRecords, deleteRecord: deleteRecord, listUsers: listUsers, saveUser: saveUser, deleteUser: deleteUser, saveIssue: saveIssue, deleteIssue: deleteIssue };
 
 // POST จากหน้าเว็บบน GitHub Pages: body = {action, args} (text/plain JSON กัน CORS preflight)
 // ทุก action ยกเว้น login/logout ต้องมี token จาก login (auth_) · ถ้าภายหลังย้ายไปอยู่หลัง Worker proxy
