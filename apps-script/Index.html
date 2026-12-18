@@ -729,21 +729,24 @@ window.API_URL = window.API_URL || '';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
+  // รูปรายงานสำหรับส่ง LINE: แนวตั้ง (E-Bike บน · E-Motor ล่าง) ตัวหนังสือใหญ่ มีสรุปบนสุด
+  // ขนาดจริง = W × สเกล (สูงสุด 2.5 เท่า) · ลดสเกลอัตโนมัติเมื่อรูปยาวมาก เพราะ Safari บน iPhone วาด canvas ได้ไม่เกิน ~16 ล้านพิกเซล
   function reportImage() {
     const types = shownTypes(), today = todayStr(), font = css('--font') || 'sans-serif';
-    const C = { text: css('--text'), text2: css('--text-2'), line: css('--line'), surf: '#ffffff', bg: css('--bg') };
+    const C = { text: css('--text'), text2: css('--text-2'), line: css('--line'), surf: '#ffffff', bg: css('--bg'), zebra: css('--surface-2') };
     const TC = { 'E-Bike': [css('--bike'), css('--bike-deep'), css('--bike-soft')], 'E-Motor': [css('--motor'), css('--motor-deep'), css('--motor-soft')] };
-    // คอลัมน์: [หัว 2 บรรทัด, กว้าง, ชิดขวา]
-    const COLS = [['วันที่', 'แจ้งเบิก', 88], ['วัน', '', 38], ['Order', 'แจ้งเบิก', 64, 1], ['รวม', 'ยอดยกมา', 72, 1], ['ส่งออก', '', 60, 1], ['ทัน', 'D+1', 50, 1], ['%', 'ทัน D+1', 70, 1], ['เหตุผลที่ไม่สำเร็จ', '/ จำนวนคัน', 210]];
-    const TW = COLS.reduce((a, c) => a + c[2], 0), PAD = 32, GAP = 24, LH = 17;
-    // ตารางปัญหาค้างใต้ตารางรายวัน: [หัว, กว้าง, ชิดขวา] · คำตอบล่าสุดใช้ความกว้างที่เหลือ
-    const ICOLS = [['ปัญหา', 118], ['รุ่น', 70], ['ขาด', 44, 1], ['กำหนดรับ', 84], ['สถานะ', 82], ['ผู้รับผิดชอบ', 104], ['คำตอบล่าสุด', 0]];
-    ICOLS[6][1] = TW - ICOLS.reduce((a, c) => a + c[1], 0);
     const STC = { bad: [css('--bad'), css('--bad-soft')], warn: [css('--warn'), css('--warn-soft')], info: [css('--info'), css('--info-soft')], ok: [css('--ok'), css('--ok-soft')] };
-    const W = PAD * 2 + TW * types.length + GAP * (types.length - 1);
+    const W = 760, PAD = 28, TW = W - PAD * 2, LH = 20, FS = 15;
+    // คอลัมน์: [หัวบรรทัด 1, หัวบรรทัด 2, กว้าง, ชิดขวา] · เหตุผลใช้ความกว้างที่เหลือ
+    const COLS = [['วันที่', 'แจ้งเบิก', 92], ['วัน', '', 40], ['Order', 'แจ้งเบิก', 70, 1], ['รวม', 'ยอดยกมา', 82, 1], ['ส่งออก', '', 66, 1], ['ทัน', 'D+1', 58, 1], ['%', 'ทัน D+1', 78, 1], ['เหตุผลที่ไม่สำเร็จ', '/ จำนวนคัน', 0]];
+    COLS[7][2] = TW - COLS.reduce((a, c) => a + c[2], 0);
+    const ICOLS = [['ปัญหา', 132], ['รุ่น', 76], ['ขาด', 50, 1], ['กำหนดรับ', 92], ['สถานะ', 92], ['ผู้รับผิดชอบ', 116], ['คำตอบล่าสุด', 0]];
+    ICOLS[6][1] = TW - ICOLS.reduce((a, c) => a + c[1], 0);
     const cv = document.createElement('canvas'), g = cv.getContext('2d');
     const f = (size, bold) => (bold ? '600 ' : '400 ') + size + 'px ' + font;
-    // ตัดข้อความเป็นบรรทัดตามความกว้าง (ภาษาไทยไม่มีเว้นวรรค → ตัดทีละตัวอักษรเมื่อจำเป็น) · เกิน max บรรทัดใส่ …
+    const pctColor = (p) => (p == null ? C.text : p >= 0.9 ? STC.ok[0] : p >= 0.7 ? C.text : p >= 0.5 ? STC.warn[0] : STC.bad[0]);
+    const rrect = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); g.fill(); };
+    // ตัดบรรทัดตามคำ (Intl.Segmenter) · เกิน max บรรทัดใส่ …
     const seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
     const wrap = (txt, w, max) => {
       const out = []; let cur = '';
@@ -757,114 +760,145 @@ window.API_URL = window.API_URL || '';
       if (out.length > max) { out.length = max; out[max - 1] = out[max - 1].replace(/.{0,2}$/, '') + '…'; }
       return out;
     };
-    const tables = types.map((t) => {
+    const WHY_W = COLS[7][2] - 16;
+
+    // ---------- เตรียมข้อมูลและความสูงของแต่ละส่วน
+    const secs = types.map((t) => {
       const rp = report(t), u = rp.sum;
-      g.font = f(12.5);
       const rows = rp.days.map((d) => {
         const miss = !d.id && d.date <= today;
         const why = d.reasons.map((x) => x.reason + (x.qty ? ' ' + n0(x.qty) + ' คัน' : '')).join(', ') + (d.note ? (d.reasons.length ? ' · ' : '') + d.note : '') + (miss ? 'ยังไม่บันทึก' : '');
         const h = howOf(d);
-        let lines = wrap(why, COLS[7][2] - 16, 3);
-        if (SHOW_HOW) { g.font = f(11); [h.alloc, h.late].filter(Boolean).forEach((x) => { lines = lines.concat(wrap(x, COLS[7][2] - 16, 2).map((ln) => '\u0001' + ln)); }); g.font = f(12.5); }
-        return { miss: miss, lines: lines, subs: SHOW_HOW ? ['', '', '', h.carry, '', h.ontime, h.pct] : null, h: Math.max(SHOW_HOW ? 44 : 30, lines.length * LH + 13),
+        g.font = f(FS - 1);
+        let lines = wrap(why, WHY_W, 3);
+        if (SHOW_HOW) { g.font = f(12.5); [h.alloc, h.late].filter(Boolean).forEach((x) => { lines = lines.concat(wrap(x, WHY_W, 2).map((ln) => '\u0001' + ln)); }); }
+        return { d: d, miss: miss, lines: lines, subs: SHOW_HOW ? ['', '', '', h.carry, '', h.ontime, h.pct] : null, h: Math.max(SHOW_HOW ? 54 : 36, lines.length * LH + 16),
           cells: [dShort(d.date), dDay(d.date), d.ordered != null ? n0(d.ordered) : '', n0(d.carry), d.shipped != null ? n0(d.shipped) : '', d.ordered ? n0(d.ontime) : '', d.pending ? 'รอผล' : d.pct != null ? pct(d.pct) : ''] };
       });
       const foot = ['รวมช่วง', '', n0(u.ordered), n0(u.workload), n0(u.shipped), n0(u.ontime), pct(u.pct)];
       const footSubs = SHOW_HOW ? ['', '', '', 'ยกมา ' + n0(u.opening) + ' + ' + n0(u.ordered), '', '', u.due ? n0(u.ontime) + ' ÷ ' + n0(u.due) : ''] : null;
-      const footWhy = wrap('ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + (u.pending ? ' · รอผล ' + n0(u.pending) + ' คัน' : ''), COLS[7][2] - 16, 3);
-      const fh = Math.max(SHOW_HOW ? 46 : 34, footWhy.length * LH + 15);
-      g.font = f(12);
-      const iss = issuesOf(t).map((x) => {
-        const lines = wrap(x.answer, ICOLS[6][1] - 16, 2);
-        return { x: x, lines: lines, h: Math.max(44, lines.length * LH + 13) };
-      });
+      g.font = f(FS, true);
+      const footWhy = wrap('ค้าง ' + n0(u.left) + ' คัน' + (u.opening ? ' · ยกมาต้นช่วง ' + n0(u.opening) + ' คัน' : '') + (u.pending ? ' · รอผล ' + n0(u.pending) + ' คัน' : ''), WHY_W, 3);
+      const fh = Math.max(SHOW_HOW ? 56 : 40, footWhy.length * LH + 18);
+      g.font = f(FS - 1);
+      const iss = issuesOf(t).map((x) => { const lines = wrap(x.answer, ICOLS[6][1] - 16, 2); return { x: x, lines: lines, h: Math.max(52, lines.length * LH + 16) }; });
       const open = iss.filter((r) => r.x.st !== 'closed');
-      const issSum = open.length ? open.length + ' เรื่อง · ขาดรวม ' + n0(open.reduce((a, r) => a + r.x.qty, 0)) + ' คัน' : 'ไม่มีเรื่องค้าง';
-      const ih = 18 + 28 + (iss.length ? 30 + iss.reduce((a, r) => a + r.h, 0) : 34);
-      return { t: t, rows: rows, foot: foot, footSubs: footSubs, footWhy: footWhy, fh: fh, iss: iss, issSum: issSum, h: 40 + 46 + rows.reduce((a, r) => a + r.h, 0) + fh + ih };
+      const ih = 22 + 32 + (iss.length ? 36 + iss.reduce((a, r) => a + r.h, 0) : 40);
+      return { t: t, u: u, rows: rows, foot: foot, footSubs: footSubs, footWhy: footWhy, fh: fh, iss: iss, open: open,
+        late: open.filter((r) => r.x.st === 'late').length,
+        h: 44 + 50 + rows.reduce((a, r) => a + r.h, 0) + fh + ih };
     });
-    g.font = f(12);
-    const noteTxt = 'รวมยอดยกมา = รวมยอดยกมาเมื่อวาน − ส่งออกเมื่อวาน + แจ้งเบิกวันนี้ · ทัน D+1 = แจ้งเบิกของวันนั้นที่ส่งได้ภายในวันเดียวกันหรือวันถัดไป (ระบบจับคู่: ยอดส่งแต่ละวันตัดให้แจ้งเบิกของเมื่อวานก่อน แล้วของวันนี้ แล้วจึงค้างเก่า) · % ทัน D+1 = ทัน D+1 ÷ แจ้งเบิก · รอผล = ยังไม่มียอดส่งออกของวันถัดไป';
-    const note = wrap(noteTxt, W - PAD * 2, 4);
-    const HEAD = 84, H = HEAD + Math.max.apply(null, tables.map((x) => x.h)) + 20 + note.length * 18 + PAD;
-    const S = 2;
-    cv.width = W * S; cv.height = H * S;
+    const noteTxt = 'รวมยอดยกมา = รวมยอดยกมาเมื่อวาน − ส่งออกเมื่อวาน + แจ้งเบิกวันนี้ · ทัน D+1 = แจ้งเบิกของวันนั้นที่ส่งได้ภายในวันเดียวกันหรือวันถัดไป (ยอดส่งแต่ละวันตัดให้แจ้งเบิกของเมื่อวานก่อน แล้วของวันนี้ แล้วจึงค้างเก่า) · % ทัน D+1 = ทัน D+1 ÷ แจ้งเบิก · รอผล = ยังไม่มียอดส่งออกของวันถัดไป';
+    g.font = f(12.5);
+    const note = wrap(noteTxt, TW, 5);
+    const HEAD = 96, SUM = 132, SGAP = 28;
+    const H = HEAD + SUM + secs.reduce((a, s) => a + s.h + SGAP, 0) + note.length * 19 + PAD;
+    const S = Math.max(1, Math.min(2.5, Math.sqrt(16e6 / (W * H))));
+    cv.width = Math.round(W * S); cv.height = Math.round(H * S);
     g.scale(S, S);
     g.fillStyle = C.surf; g.fillRect(0, 0, W, H);
     g.textBaseline = 'middle';
-    // หัวรายงาน: โลโก้ + ชื่อ + ช่วงวันที่
+
+    // ---------- หัวรายงาน
     const logo = document.querySelector('.brand img');
     let tx = PAD;
-    if (logo && logo.complete && logo.naturalWidth) { const lh = 34, lw = lh * logo.naturalWidth / logo.naturalHeight; g.drawImage(logo, PAD, 24, lw, lh); tx += lw + 16; }
-    g.fillStyle = C.text; g.font = f(21, true); g.fillText('รายงานส่งสินค้าประจำวัน', tx, 34);
-    g.fillStyle = C.text2; g.font = f(13);
-    g.fillText(dLong(D.range.from) + ' – ' + dLong(D.range.to) + ' · ข้อมูล ณ ' + dShort(D.updated.slice(0, 10)) + ' ' + D.updated.slice(11, 16) + ' น. · หน่วย: คัน', tx, 56);
-    g.fillStyle = C.line; g.fillRect(PAD, HEAD - 8, W - PAD * 2, 1);
-    tables.forEach((tb, i) => {
-      const c = TC[tb.t] || [C.text2, C.text, C.bg], x0 = PAD + i * (TW + GAP);
-      let y = HEAD + 4;
-      // ชื่อประเภท
+    if (logo && logo.complete && logo.naturalWidth) { const lh = 40, lw = lh * logo.naturalWidth / logo.naturalHeight; g.drawImage(logo, PAD, 22, lw, lh); tx += lw + 16; }
+    g.textAlign = 'left';
+    g.fillStyle = C.text; g.font = f(26, true); g.fillText('รายงานส่งสินค้าประจำวัน', tx, 36);
+    g.fillStyle = C.text2; g.font = f(14.5);
+    g.fillText(dLong(D.range.from) + ' – ' + dLong(D.range.to), tx, 62);
+    g.font = f(12.5);
+    g.fillText('ข้อมูล ณ ' + dShort(D.updated.slice(0, 10)) + ' ' + D.updated.slice(11, 16) + ' น. · หน่วย: คัน', tx, 82);
+    g.fillStyle = C.line; g.fillRect(PAD, HEAD - 2, TW, 1);
+
+    // ---------- สรุปบนสุด: 1 กล่องต่อประเภท
+    let y = HEAD + 14;
+    const BG = 12, bw = (TW - BG * (secs.length - 1)) / secs.length, bh = SUM - 26;
+    secs.forEach((s, i) => {
+      const c = TC[s.t] || [C.text2, C.text, C.bg], x0 = PAD + i * (bw + BG), u = s.u;
+      g.fillStyle = c[2]; rrect(x0, y, bw, bh, 10);
+      g.fillStyle = c[0]; g.fillRect(x0, y + 10, 4, bh - 20);
+      g.textAlign = 'left';
+      g.fillStyle = c[1]; g.font = f(14, true); g.fillText(s.t, x0 + 18, y + 20);
+      g.fillStyle = pctColor(u.pct); g.font = f(secs.length > 1 ? 32 : 36, true); g.fillText(pct(u.pct), x0 + 18, y + 54);
+      g.fillStyle = C.text2; g.font = f(12); g.fillText('% ทัน D+1' + (u.due ? ' (' + n0(u.ontime) + ' ÷ ' + n0(u.due) + ')' : ''), x0 + 18, y + 84);
+      const rx = x0 + (secs.length > 1 ? 150 : 210);
+      const kv = [['แจ้งเบิก', n0(u.ordered)], ['ส่งออก', n0(u.shipped)], ['ค้าง', n0(u.left)], ['ปัญหา', s.open.length ? s.open.length + ' เรื่อง' + (s.late ? ' (เลยกำหนด ' + s.late + ')' : '') : 'ไม่มี']];
+      kv.forEach((p, k) => {
+        const yy = y + 20 + k * 21;
+        g.textAlign = 'left'; g.fillStyle = C.text2; g.font = f(13); g.fillText(p[0], rx, yy);
+        g.textAlign = 'right'; g.fillStyle = k === 3 && s.late ? STC.bad[0] : C.text; g.font = f(k === 3 ? 13 : 14, true); g.fillText(p[1], x0 + bw - 14, yy);
+      });
+    });
+    y = HEAD + SUM;
+
+    // ---------- ตารางรายวัน + ปัญหาค้าง ของแต่ละประเภท
+    secs.forEach((s) => {
+      const c = TC[s.t] || [C.text2, C.text, C.bg], x0 = PAD;
       g.fillStyle = c[0]; g.fillRect(x0, y, TW, 4);
-      g.beginPath(); g.roundRect ? g.roundRect(x0, y + 15, 12, 12, 3) : g.rect(x0, y + 15, 12, 12); g.fill();
-      g.fillStyle = C.text; g.font = f(15, true); g.fillText(D.app.types[tb.t] || tb.t, x0 + 20, y + 22);
-      y += 36;
-      // หัวตาราง
-      g.fillStyle = c[1]; g.fillRect(x0, y, TW, 46);
-      g.fillStyle = '#ffffff'; g.font = f(12, true);
+      g.fillStyle = c[0]; rrect(x0, y + 17, 14, 14, 3);
+      g.textAlign = 'left'; g.fillStyle = C.text; g.font = f(18, true); g.fillText(D.app.types[s.t] || s.t, x0 + 22, y + 25);
+      y += 44;
+      g.fillStyle = c[1]; g.fillRect(x0, y, TW, 50);
+      g.fillStyle = '#ffffff'; g.font = f(13.5, true);
       let cx = x0;
       COLS.forEach((col) => {
         const ax = col[3] ? cx + col[2] - 8 : cx + 8;
         g.textAlign = col[3] ? 'right' : 'left';
-        if (col[1]) { g.fillText(col[0], ax, y + 15); g.fillText(col[1], ax, y + 31); } else g.fillText(col[0], ax, y + 23);
+        if (col[1]) { g.fillText(col[0], ax, y + 16); g.fillText(col[1], ax, y + 34); } else g.fillText(col[0], ax, y + 25);
         cx += col[2];
       });
-      y += 46;
-      const drawRow = (cells, whyLines, h, opts, subs) => {
-        if (opts.bg) { g.fillStyle = opts.bg; g.fillRect(x0, y, TW, h); }
+      y += 50;
+      const drawRow = (cells, whyLines, h, o, subs) => {
+        if (o.bg) { g.fillStyle = o.bg; g.fillRect(x0, y, TW, h); }
         let cx2 = x0;
         COLS.forEach((col, k) => {
+          const ax = col[3] ? cx2 + col[2] - 8 : cx2 + 8;
           if (k < 7) {
             const v = cells[k];
             g.textAlign = col[3] ? 'right' : 'left';
-            g.font = f(12.5, opts.bold || k === 6);
-            g.fillStyle = opts.muted || k === 1 || v === 'รอผล' ? C.text2 : C.text;
-            if (v) g.fillText(v, col[3] ? cx2 + col[2] - 8 : cx2 + 8, y + 15);
-            if (subs && subs[k]) { g.font = f(10.5); g.fillStyle = C.text2; g.fillText(subs[k], col[3] ? cx2 + col[2] - 8 : cx2 + 8, y + 31); }
+            g.font = f(FS, o.bold || k === 6);
+            g.fillStyle = o.muted || k === 1 || v === 'รอผล' ? C.text2 : k === 6 && !o.bold ? pctColor(o.pct) : C.text;
+            if (v) g.fillText(v, ax, y + 18);
+            if (subs && subs[k]) { g.font = f(12); g.fillStyle = C.text2; g.fillText(subs[k], ax, y + 37); }
           } else {
             g.textAlign = 'left';
             whyLines.forEach((ln, j) => {
               const how = ln.charAt(0) === '\u0001';
-              g.font = how ? f(11) : f(opts.bold ? 12.5 : 12, opts.bold); g.fillStyle = opts.bold && !how ? C.text : C.text2;
-              g.fillText(how ? ln.slice(1) : ln, cx2 + 8, y + 15 + j * LH);
+              g.font = how ? f(12.5) : f(o.bold ? FS : FS - 1, o.bold); g.fillStyle = o.bold && !how ? C.text : how ? C.text2 : C.text;
+              g.fillText(how ? ln.slice(1) : ln, ax, y + 18 + j * LH);
             });
           }
           cx2 += col[2];
         });
         y += h;
-        g.fillStyle = opts.border || C.line; g.fillRect(x0, y - 1, TW, opts.border ? 2 : 1);
+        g.fillStyle = o.border || C.line; g.fillRect(x0, y - 1, TW, o.border ? 2 : 1);
       };
-      tb.rows.forEach((r) => drawRow(r.cells, r.lines, r.h, { muted: r.miss }, r.subs));
+      s.rows.forEach((r, i) => drawRow(r.cells, r.lines, r.h, { muted: r.miss, bg: i % 2 ? C.zebra : '', pct: r.d.pending ? null : r.d.pct }, r.subs));
       y -= 1;
       g.fillStyle = c[0]; g.fillRect(x0, y, TW, 2); y += 2;
-      drawRow(tb.foot, tb.footWhy, tb.fh, { bg: c[2], bold: true, border: c[0] }, tb.footSubs);
+      drawRow(s.foot, s.footWhy, s.fh, { bg: c[2], bold: true, border: c[0] }, s.footSubs);
+
       // ปัญหาค้าง
-      y += 18;
-      g.textAlign = 'left'; g.fillStyle = C.text; g.font = f(14, true); g.fillText('ปัญหาค้าง', x0, y + 12);
+      y += 22;
+      g.textAlign = 'left'; g.fillStyle = C.text; g.font = f(16, true); g.fillText('ปัญหาค้าง', x0, y + 14);
       const tw0 = g.measureText('ปัญหาค้าง').width;
-      g.fillStyle = C.text2; g.font = f(12.5); g.fillText(tb.issSum, x0 + tw0 + 10, y + 12);
-      y += 28;
-      if (!tb.iss.length) {
-        g.fillStyle = C.bg; g.fillRect(x0, y, TW, 34);
-        g.fillStyle = C.text2; g.font = f(12.5); g.fillText('ไม่มีปัญหาค้างในช่วงนี้', x0 + 10, y + 17);
+      g.fillStyle = C.text2; g.font = f(13.5);
+      g.fillText(s.open.length ? s.open.length + ' เรื่อง · ขาดรวม ' + n0(s.open.reduce((a, r) => a + r.x.qty, 0)) + ' คัน' : 'ไม่มีเรื่องค้าง', x0 + tw0 + 10, y + 14);
+      y += 32;
+      if (!s.iss.length) {
+        g.fillStyle = C.zebra; g.fillRect(x0, y, TW, 40);
+        g.fillStyle = C.text2; g.font = f(14); g.fillText('ไม่มีปัญหาค้างในช่วงนี้', x0 + 12, y + 20);
+        y += 40 + SGAP;
         return;
       }
-      g.fillStyle = c[2]; g.fillRect(x0, y, TW, 30);
-      g.fillStyle = c[0]; g.fillRect(x0, y + 28, TW, 2);
-      g.fillStyle = C.text; g.font = f(12, true);
+      g.fillStyle = c[2]; g.fillRect(x0, y, TW, 36);
+      g.fillStyle = c[0]; g.fillRect(x0, y + 34, TW, 2);
+      g.fillStyle = C.text; g.font = f(13.5, true);
       let ix = x0;
-      ICOLS.forEach((col) => { g.textAlign = col[2] ? 'right' : 'left'; g.fillText(col[0], col[2] ? ix + col[1] - 8 : ix + 8, y + 15); ix += col[1]; });
-      y += 30;
-      tb.iss.forEach((r) => {
+      ICOLS.forEach((col) => { g.textAlign = col[2] ? 'right' : 'left'; g.fillText(col[0], col[2] ? ix + col[1] - 8 : ix + 8, y + 18); ix += col[1]; });
+      y += 36;
+      s.iss.forEach((r) => {
         const x = r.x;
         const cells = [[x.reason, 'เปิด ' + dShort(x.opened)], [x.model], [n0(x.qty)], [x.due ? dShort(x.due) : 'ยังไม่ตอบ', x.moves ? 'เลื่อน ' + x.moves + ' ครั้ง' : ''], null, [x.owner], null];
         let cx3 = x0;
@@ -872,30 +906,31 @@ window.API_URL = window.API_URL || '';
           const ax = col[2] ? cx3 + col[1] - 8 : cx3 + 8;
           g.textAlign = col[2] ? 'right' : 'left';
           if (k === 6) {
-            g.font = f(12); g.fillStyle = C.text2;
-            r.lines.forEach((ln, j) => g.fillText(ln, ax, y + 15 + j * LH));
+            g.font = f(FS - 1); g.fillStyle = C.text;
+            r.lines.forEach((ln, j) => g.fillText(ln, ax, y + 18 + j * LH));
           } else if (k === 4) {
             const st = IST[x.st], sc = STC[st[1]];
-            g.font = f(11.5, true);
-            const w = g.measureText(st[0]).width + 16;
-            g.fillStyle = sc[1]; g.beginPath(); g.roundRect ? g.roundRect(cx3 + 8, y + 5, w, 20, 10) : g.rect(cx3 + 8, y + 5, w, 20); g.fill();
-            g.fillStyle = sc[0]; g.fillText(st[0], cx3 + 16, y + 15);
-            if (x.st === 'closed') { g.font = f(10.5); g.fillStyle = C.text2; g.fillText(dShort(x.closed), cx3 + 8, y + 33); }
+            g.font = f(13, true);
+            const w = g.measureText(st[0]).width + 18;
+            g.fillStyle = sc[1]; rrect(cx3 + 8, y + 7, w, 24, 12);
+            g.fillStyle = sc[0]; g.textAlign = 'left'; g.fillText(st[0], cx3 + 17, y + 19);
+            if (x.st === 'closed') { g.font = f(12); g.fillStyle = C.text2; g.fillText(dShort(x.closed), cx3 + 8, y + 40); }
           } else {
             const v = cells[k];
-            g.font = f(12.5); g.fillStyle = k === 3 && !x.due ? C.text2 : C.text;
-            g.fillText(v[0], ax, y + 15);
-            if (v[1]) { g.font = f(10.5); g.fillStyle = C.text2; g.fillText(v[1], ax, y + 31); }
+            g.font = f(FS, k === 1); g.fillStyle = k === 3 && !x.due ? C.text2 : C.text;
+            g.fillText(v[0], ax, y + 18);
+            if (v[1]) { g.font = f(12); g.fillStyle = C.text2; g.fillText(v[1], ax, y + 38); }
           }
           cx3 += col[1];
         });
         y += r.h;
         g.fillStyle = C.line; g.fillRect(x0, y - 1, TW, 1);
       });
+      y += SGAP;
     });
-    g.textAlign = 'left'; g.fillStyle = C.text2; g.font = f(12);
-    const ny = HEAD + Math.max.apply(null, tables.map((x) => x.h)) + 24;
-    note.forEach((ln, j) => g.fillText(ln, PAD, ny + j * 18));
+
+    g.textAlign = 'left'; g.fillStyle = C.text2; g.font = f(12.5);
+    note.forEach((ln, j) => g.fillText(ln, PAD, y + 8 + j * 19));
     return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('สร้างรูปไม่ได้'))), 'image/png'));
   }
 
